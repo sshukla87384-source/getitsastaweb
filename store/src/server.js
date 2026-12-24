@@ -6,6 +6,7 @@ if (major < 22 || (major === 22 && minor < 13)) {
 }
 
 const http = require('http');
+const crypto = require('crypto');
 const path = require('path');
 const config = require('./config');
 const { db, getSettings } = require('./db');
@@ -77,7 +78,6 @@ const server = http.createServer(async (req, res) => {
   let url;
   try { url = new URL(req.url, 'http://local'); } catch { res.statusCode = 400; return res.end('Bad request'); }
   req.ip = (config.TRUST_PROXY && String(req.headers['x-forwarded-for'] || '').split(',').pop().trim()) || req.socket.remoteAddress;
-  if (GSI_PAGE.test(url.pathname) && getSettings().google_client_id) res.setHeader('Content-Security-Policy', GSI_CSP);
 
   try {
     if (url.pathname.startsWith('/api/v1') && req.method === 'OPTIONS') { res.writeHead(204, require('./routes/v1').CORS); return res.end(); }
@@ -113,6 +113,15 @@ const server = http.createServer(async (req, res) => {
     if (pm) {
       const html = seo.productHtml(statics.html('product.html'), Number(pm[1]));
       return html ? seo.sendText(req, res, 'text/html; charset=utf-8', html) : statics(req, res, '/404.html', 404);
+    }
+    // Google button apni <style> daalta hai: use sirf is request ke nonce se ijazat ('unsafe-inline' nahi).
+    // Google ka script yeh nonce apne <script> tag se khud uthata hai (assets/account.js).
+    if (GSI_PAGE.test(url.pathname) && getSettings().google_client_id) {
+      const nonce = crypto.randomBytes(16).toString('base64');
+      return send(req, res, 200, statics.html('account.html').replace('<head>', `<head>\n<meta name="csp-nonce" content="${nonce}">`), {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Content-Security-Policy': GSI_CSP.replace("style-src 'self'", `style-src 'self' 'nonce-${nonce}'`),
+      });
     }
     for (const [re, page] of PAGES) if (re.test(url.pathname)) return statics(req, res, page);
     if (url.pathname === '/healthz') { res.writeHead(200, { 'Content-Type': 'text/plain' }); return res.end('ok'); }

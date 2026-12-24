@@ -16,6 +16,7 @@
   const loadGsi = () => (gsi ||= new Promise((res, rej) => {
     const s = document.createElement('script');
     s.src = 'https://accounts.google.com/gsi/client'; s.async = true;
+    s.nonce = document.querySelector('meta[name="csp-nonce"]')?.content || '';   // button ki styling CSP se pass ho
     s.onload = res; s.onerror = () => { gsi = null; s.remove(); rej(new Error('gsi')); };
     document.head.append(s);
   }));
