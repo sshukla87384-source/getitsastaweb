@@ -1,7 +1,7 @@
 const config = require('../config');
 const { db, plain, getSettings, listProducts } = require('../db');
 const { rateLimit } = require('../http');
-const { str, int, fail, isEmail, normPhone, isPhone } = require('../lib/util');
+const { str, int, fail, isEmail, normPhone, isPhone, sqlNow } = require('../lib/util');
 const { jsonOnly, loadCustomer } = require('../lib/auth');
 const orders = require('../lib/orders');
 const pay = require('../lib/paygate');
@@ -37,6 +37,15 @@ function paymentOptions(s) {
   return { upi: s.pay_upi === '1', crypto: pay.ready() && nets.length > 0, crypto_networks: nets, upi_label: s.upi_label || 'UPI' };
 }
 
+// Cart / checkout par dikhne wale offers: sirf woh coupon jinpar admin ne "sabko dikhao" tick kiya hai
+function publicOffers() {
+  const rate = fx.inrPerUsd();
+  const usd = inr => Math.round((inr / rate) * 100) / 100;
+  return db.prepare("SELECT code, kind, value, min_total, max_discount, first_order FROM coupons WHERE active = 1 AND show_offer = 1 AND email = '' AND (expires_at IS NULL OR expires_at >= ?) AND (max_uses = 0 OR used < max_uses) ORDER BY min_total, id LIMIT 6")
+    .all(sqlNow()).map(plain)
+    .map(c => ({ ...c, first_order: !!c.first_order, usd_value: c.kind === 'flat' ? usd(c.value) : 0, usd_min: usd(c.min_total), usd_max: usd(c.max_discount) }));
+}
+
 // Order sirf woh dekh sake jiske paas order ID + email ho, ya jo us account se logged in ho
 function accessOrder(req, code, email) {
   code = str(code, 20).toUpperCase();
@@ -66,6 +75,7 @@ module.exports = api => {
       payments: paymentOptions(s),
       currency: fx.publicInfo(s),
       default_lang: s.default_lang || 'en',
+      offers: publicOffers(),
       referral: { on: s.ref_on === '1', pct: Number(s.ref_friend_pct) || 10 },
       newsletter: { on: s.newsletter_on === '1', pct: Number(s.newsletter_pct) || 10, delay: Number(s.newsletter_delay) || 25 },
       customer: c ? { name: c.name, email: c.email, phone: c.phone } : null,
@@ -115,7 +125,7 @@ module.exports = api => {
         crypto: pay.crypto, crypto_networks: pay.crypto_networks, upi_label: pay.upi_label, intl,
         upi: showUpi ? {
           upi_id: s.upi_id, upi_name: s.upi_name, qr: s.upi_qr || '',
-          link: `upi://pay?pa=${encodeURIComponent(s.upi_id)}&pn=${encodeURIComponent(s.upi_name)}&am=${o.total}.00&cu=INR&tn=${encodeURIComponent(o.code)}`,
+          link: `upi://pay?pa=${encodeURIComponent(s.upi_id).replace('%40', '@')}&pn=${encodeURIComponent(s.upi_name)}&am=${o.total}.00&cu=INR&tn=${encodeURIComponent(o.code)}`,
         } : null,
       };
     }

@@ -46,7 +46,6 @@
           <div class="qty sm"><button type="button" data-cq="${l.planId}" data-d="-1" aria-label="${esc(t('dec'))}">${icons.minus}</button><span>${l.qty}</span><button type="button" data-cq="${l.planId}" data-d="1" aria-label="${esc(t('inc'))}">${icons.plus}</button></div></div>
         <div class="co-pr"><span class="amt">${money(l.plan.price * l.qty, l.plan.usd * l.qty)}</span>${l.plan.mrp > l.plan.price ? `<s class="amt">${money(l.plan.mrp * l.qty, l.plan.usd_mrp * l.qty)}</s>` : ''}</div>
       </li>`).join('')}</ul>
-      <div class="co-coupon">${GIS.cart.couponForm()}</div>
       <dl class="co-tot">
         <div><dt>${esc(t('subtotal'))}</dt><dd class="amt">${money(T.sub, T.subU)}</dd></div>
         ${T.disc ? `<div class="g"><dt>${esc(t('coupon'))} <span class="co-code">${esc(priced.coupon)}</span></dt><dd class="amt">−${money(T.disc, T.discU)}</dd></div>` : ''}
@@ -95,6 +94,10 @@
             <div class="co-fields" id="coContact">${contact(d)}</div>
           </section>
           <section class="co-card">
+            <div class="co-card-head"><span class="co-num co-num-tag">${icons.tag}</span><div><h2>${esc(t('promo_title'))}</h2><p>${esc(t('promo_p'))}</p></div></div>
+            <div id="coPromo"></div>
+          </section>
+          <section class="co-card">
             <div class="co-card-head"><span class="co-num">2</span><div><h2>${esc(t('co_method'))}</h2><p>${esc(t('co_method_p'))}</p></div></div>
             <div class="co-methods" id="coMethods"></div>
           </section>
@@ -129,7 +132,8 @@
     $('#placeLbl').textContent = t('co_pay_btn'); $('#placeAmt').textContent = `· ${total}`;
     $('#coMethods').innerHTML = methods(d, st.T);
     paint($('#coSide'));
-    GIS.cart.wireCoupon($('#coSide'));
+    $('#coPromo').innerHTML = GIS.cart.couponForm();
+    GIS.cart.wireCoupon($('#coPromo'));
     $('#coEdit').onclick = () => GIS.cart.open(true);
     $$('[data-cq]').forEach(b => { b.onclick = () => GIS.cart.setQty(+b.dataset.cq, +b.dataset.d); });
     $$('input[name=pm]').forEach(r => { r.onchange = () => { method = r.value; store.set('gis-paymethod', method); update(); }; });

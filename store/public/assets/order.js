@@ -51,19 +51,27 @@
     const parts = [`<h2 class="h3 m0">${esc(t('pay_now'))}</h2>
       <div class="amount"><span class="big">${omoney(o, o.total, Number(o.usdt_total))}</span>${o.discount ? `<span class="tag-off">${usd ? esc(t('coupon')) + ' ✓' : esc(t('coupon_off', { x: inr(o.discount) }))}</span>` : ''}</div>
       ${usd && p.intl ? `<p class="muted m0 small">${esc(t('intl_note'))}</p>` : ''}`];
-    const upiInner = u => `<div class="pay-opt upi-flow">
-        <div class="pay-opt-head"><span class="co-upi-mark">UPI</span><div><strong>${esc(p.upi_label || 'UPI')}</strong><span class="muted small">${esc(t('upi_apps'))}</span></div></div>
+    const upiInner = u => {
+      // phone par app button pehle, QR dabane par; computer par QR seedha saamne
+      const touch = matchMedia('(pointer: coarse)').matches;
+      let qr = '';
+      if (u.qr) qr = `<div class="qr"><img src="${esc(u.qr)}" alt="UPI QR code"></div><p class="muted m0 center small">${t('scan_qr', { x: inr(o.total) })}</p>`;
+      else try { qr = `<div class="qr">${window.QR.svg(u.link, { margin: 3 })}</div><p class="muted m0 center small">${esc(t('qr_scan_auto', { x: inr(o.total) }))}</p>`; } catch (e) { console.error('[qr]', e.message); }
+      return `<div class="pay-opt upi-flow">
+        <div class="upi-head"><span class="co-upi-mark">UPI</span><div><strong>${esc(p.upi_label || 'UPI')}</strong><span class="muted small">${esc(t('upi_apps'))}</span></div></div>
         <div class="uf-step"><span class="uf-n">1</span><div class="uf-body"><b>${esc(t('uf_pay', { x: inr(o.total) }))}</b>
-          <a class="btn btn-primary btn-block btn-lg" href="${esc(u.link)}">${icons.phone}${esc(t('open_upi'))}</a>
-          ${u.qr ? `<div class="qr"><img src="${esc(u.qr)}" alt="UPI QR code"></div><p class="muted m0 center small">${t('scan_qr', { x: inr(o.total) })}</p>` : ''}
-          <div class="payrow"><div><span>${esc(t('or_upi_id', { x: inr(o.total) }))}</span><code>${esc(u.upi_id)}</code></div><button class="btn btn-ghost sm" id="copyUpi" type="button">${icons.copy}${esc(t('copy'))}</button></div></div></div>
+          ${touch ? `<a class="btn btn-primary btn-block btn-lg" href="${esc(u.link)}">${icons.phone}${esc(t('open_upi'))}</a>` : ''}
+          ${qr && touch ? `<details class="uf-more" data-keep="qr"><summary>${esc(t('qr_show'))}</summary><div class="uf-qr">${qr}</div></details>` : qr}
+          <div class="payrow"><div><span>${esc(t('or_upi_id', { x: inr(o.total) }))}</span><code>${esc(u.upi_id).replace('@', '<wbr>@')}</code></div><button class="btn btn-ghost sm" id="copyUpi" type="button">${icons.copy}${esc(t('copy'))}</button></div></div></div>
         <form id="utrForm" class="uf-step" novalidate><span class="uf-n">2</span><div class="uf-body">
           <label class="co-field" for="utr"><span>${esc(t('utr_label'))}</span>
             <div class="co-in"><input id="utr" inputmode="numeric" autocomplete="off" placeholder="${esc(t('utr_ph'))}" required maxlength="22"></div>
             <small>${esc(t('utr_hint'))}</small></label>
+          <details class="uf-more" data-keep="utr"><summary>${esc(t('utr_where'))}</summary><ul><li>${esc(t('utr_gpay'))}</li><li>${esc(t('utr_phonepe'))}</li><li>${esc(t('utr_paytm'))}</li></ul></details>
           <p class="err m0" id="utrErr" hidden></p>
           <button class="btn btn-ink btn-block btn-lg" type="submit" id="utrBtn">${icons.check}${esc(t('i_paid'))}</button></div>
         </form></div>`;
+    };
     payTab ||= o.crypto?.started || usd ? 'crypto' : p.upi ? 'upi' : 'crypto';
     if (p.upi && p.crypto) parts.push(`<div class="seg pay-seg" role="tablist">
         <button role="tab" data-pay="upi" aria-selected="${payTab === 'upi'}">${esc(p.upi_label || 'UPI')}</button>
@@ -118,7 +126,8 @@
     let main = '';
     if (o.status === 'awaiting_payment') main = payBlock(o);
     else if (o.status === 'verifying') main = `<div class="status-box verifying"><strong><span class="pulse"></span>${esc(t('verifying_t'))}</strong>
-        <p>${t('verifying_p', { u: `<span class="mono">${esc(o.utr)}</span>` })}</p></div>`;
+        <p>${t('verifying_p', { u: `<span class="mono">${esc(o.utr)}</span>` })}</p></div>
+        ${o.whatsapp ? `<a class="btn btn-wa btn-block" href="https://wa.me/${encodeURIComponent(o.whatsapp)}?text=${encodeURIComponent(t('wa_proof_msg', { c: o.code, u: o.utr, a: inr(o.total) }))}" target="_blank" rel="noopener">${esc(t('wa_proof'))}</a>` : ''}`;
     else if (o.locked) main = lockedBlock();
     else if (o.status === 'paid') main = `<div class="status-box paid"><strong>${esc(t('paid_t'))}</strong>
         <p>${esc(t('paid_p'))}</p></div>${codesBlock(o)}`;
@@ -128,6 +137,9 @@
         ${o.pay_method === 'crypto' && o.crypto?.amount ? `<p class="muted m0 small">${esc(t('crypto_paid'))}: ${esc(o.crypto.amount)} USDT${o.crypto.ref ? ` • ${esc(o.crypto.ref.split(':').pop().slice(0, 18))}…` : ''}</p>` : ''}
         ${o.items.some(i => i.expires_at) ? `<div class="expiry-list">${o.items.filter(i => i.expires_at).map(i => { const d = daysLeft(i.expires_at); return `<div><span>${esc(i.product_name)}</span><span class="${d <= 5 ? 'warn' : ''}">${d > 0 ? esc(t('days_left', { d, date: fmtDate(i.expires_at) })) : esc(t('expired'))}</span></div>`; }).join('')}</div>` : ''}`;
     else main = `<div class="status-box cancelled"><strong>${esc(t('cancelled_t'))}</strong><p>${esc(t('cancelled_p'))}</p></div>`;
+
+    // UPI app se wapas aane par page dobara banta hai — likha hua UTR aur khule hisse bachao
+    const keepUtr = $('#utr')?.value || '', keepOpen = $$('details[data-keep][open]', root).map(d => d.dataset.keep);
 
     root.innerHTML = `
       <div class="order-head"><div><p class="eyebrow">${fmtTime(o.created_at)}</p><h1>${o.status === 'delivered' ? esc(t('thanks', { n: o.name.split(' ')[0] })) : esc(t('your_order'))}</h1></div><span class="code">${esc(o.code)}</span></div>
@@ -146,6 +158,8 @@
         </aside>
       </div>`;
 
+    if (keepUtr && $('#utr')) $('#utr').value = keepUtr;
+    for (const k of keepOpen) { const d = $(`details[data-keep="${k}"]`, root); if (d) d.open = true; }
     $('#copyUpi')?.addEventListener('click', e => copy(o.payment.upi.upi_id, e.currentTarget));
     $('#utrForm')?.addEventListener('submit', submitUtr);
     if (o.status === 'awaiting_payment') wireCrypto(o); else { clearInterval(ctPoll); clearInterval(ctTimer); }
@@ -169,7 +183,13 @@
     try {
       const o = await api(`/api/orders/${encodeURIComponent(code)}?email=${encodeURIComponent(email)}`);
       if (!email) email = o.email;
-      remember(); render(o);
+      remember();
+      // kuch badla hi nahi to page dobara mat banao (focus / keyboard / UTR na jaye)
+      if (quiet && order && JSON.stringify(o) === JSON.stringify(order)) {
+        if (o.status === 'verifying' || o.status === 'paid') { clearTimeout(pollTimer); pollTimer = setTimeout(() => load(true), 15000); }
+        return;
+      }
+      render(o);
     } catch (e) {
       if (quiet) { pollTimer = setTimeout(() => load(true), 30000); return; }
       askEmail(email ? e.message : '');

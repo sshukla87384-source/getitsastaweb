@@ -149,6 +149,8 @@ addColumn('orders', 'lang', "TEXT NOT NULL DEFAULT ''");
 addColumn('coupons', 'email', "TEXT NOT NULL DEFAULT ''");         // sirf is email ke liye (newsletter coupon)
 addColumn('coupons', 'first_order', 'INTEGER NOT NULL DEFAULT 0'); // sirf pehle order par
 addColumn('coupons', 'note', "TEXT NOT NULL DEFAULT ''");
+addColumn('coupons', 'show_offer', 'INTEGER NOT NULL DEFAULT 0'); // cart / checkout par sabko offer dikhao
+addColumn('coupons', 'per_user', 'INTEGER NOT NULL DEFAULT 0');   // ek email kitni baar (0 = unlimited)
 addColumn('plans', 'api_action_id', 'INTEGER');                      // delivery = 'api' → is action se supplier se mangwao
 addColumn('plans', 'api_ref', "TEXT NOT NULL DEFAULT ''");          // supplier ka product / SKU id
 addColumn('plans', 'api_stock', 'INTEGER');                         // supplier ka stock (NULL = unlimited)
@@ -343,7 +345,7 @@ const DEFAULT_SETTINGS = {
   store_name: 'Get It Sasta',
   tagline: 'Premium tools. Sasta price.',
   announcement: 'Same-day delivery • UPI payment • WhatsApp support',
-  upi_id: 'yourname@upi',
+  upi_id: 'BHARATPE2j0C0L5D2T85403@unitype',
   upi_name: 'Get It Sasta',
   upi_qr: '',
   whatsapp: '919250555035',
@@ -376,6 +378,8 @@ const insSetting = db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUE
 for (const [k, v] of Object.entries(DEFAULT_SETTINGS)) insSetting.run(k, v);
 // Purana dummy WhatsApp number asli number se badlo (admin ne koi aur number daala ho to use mat chhedo)
 db.prepare("UPDATE settings SET value = '919250555035' WHERE key = 'whatsapp' AND value = '919999999999'").run();
+// Purani dummy UPI ID asli merchant ID se badlo (admin ne koi aur ID daali ho to use mat chhedo)
+db.prepare("UPDATE settings SET value = 'BHARATPE2j0C0L5D2T85403@unitype' WHERE key = 'upi_id' AND value = 'yourname@upi'").run();
 
 // ---- Seed text + default language: English (sirf jo admin ne badla nahi) ----
 const SEED_DETAILS = "What you get:\n• All premium features\n• Activation on your own account\n• Warranty: replacement for the full plan period\n\nDelivery: on your order page and by email once payment is verified.";

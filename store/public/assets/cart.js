@@ -13,6 +13,7 @@
     for (const p of d.products) for (const pl of p.plans) index.set(pl.id, { product: p, plan: pl });
     cart = cart.filter(c => index.has(c.planId));
     save();
+    reprice();   // pehle se laga coupon page load par bhi total mein dikhe
     renderAccountLink();
     if (d.settings.announcement && $('#announce')) $('#announce').textContent = d.settings.announcement;
     $$('[data-support-email]').forEach(el => { el.textContent = d.settings.support_email; });
@@ -80,16 +81,52 @@
     if (btn) { const o = btn.innerHTML; btn.classList.add('done'); btn.innerHTML = `${icons.check}${esc(t('added'))}`; setTimeout(() => { btn.classList.remove('done'); btn.innerHTML = o; }, 1300); }
   }
 
-  const couponForm = () => `<form class="coupon" data-coupon-form novalidate>
-      <label class="sr" for="couponIn">${esc(t('coupon_ph'))}</label>
-      <span class="ico">${icons.tag}</span>
-      <input data-coupon-in placeholder="${esc(t('coupon_ph'))}" value="${esc(coupon)}" autocomplete="off" autocapitalize="characters" ${coupon ? 'readonly' : ''}>
-      ${coupon ? `<button type="button" class="link" data-coupon-rm>${esc(t('remove'))}</button>` : `<button class="link" type="submit">${esc(t('apply'))}</button>`}
-    </form>${priceErr ? `<p class="err m0">${esc(priceErr)}</p>` : ''}`;
+  // ---------- Promo code + offers (drawer aur checkout dono mein) ----------
+  let fresh = '';   // abhi-abhi laga code → ek baar celebration
+  function offerList(sub) {
+    const list = (data?.offers || []).filter(o => o.code !== coupon);
+    if (!list.length || !sub) return '';
+    return `<ul class="offers" aria-label="${esc(t('offers_title'))}">${list.map(o => {
+      const head = o.kind === 'percent' ? t('off_pct', { p: o.value }) : t('off_flat', { x: money(o.value, o.usd_value) });
+      const cond = [
+        o.kind === 'percent' && o.max_discount ? t('off_upto', { x: money(o.max_discount, o.usd_max) }) : '',
+        o.min_total ? t('off_min', { x: money(o.min_total, o.usd_min) }) : '',
+        o.first_order ? t('off_first') : '',
+      ].filter(Boolean).join(' · ');
+      const more = o.min_total - sub;
+      return `<li class="offer${more > 0 ? ' locked' : ''}"><span class="offer-cut" aria-hidden="true">%</span>
+        <span class="offer-txt"><strong>${esc(head)}</strong>${cond ? `<small>${esc(cond)}</small>` : ''}<code>${esc(o.code)}</code></span>
+        ${more > 0 ? `<small class="offer-more">${esc(t('off_more', { x: money(more, o.usd_min * more / o.min_total) }))}</small>` : `<button type="button" class="btn btn-ghost sm" data-offer="${esc(o.code)}">${esc(t('apply'))}</button>`}</li>`;
+    }).join('')}</ul>`;
+  }
+  function couponForm() {
+    const T = localTotals();
+    const ok = !!coupon && priced?.coupon === coupon && T.disc > 0;
+    const burst = ok && fresh === coupon;
+    if (burst) setTimeout(() => { fresh = ''; }, 900);
+    return `<div class="promo">
+      <div class="coupon${ok ? ' ok' : ''}" data-coupon-form>
+        <span class="ico">${icons.tag}</span>
+        <input data-coupon-in aria-label="${esc(t('coupon_ph'))}" placeholder="${esc(t('coupon_ph'))}" value="${esc(coupon)}" maxlength="30" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done" ${coupon ? 'readonly' : ''}>
+        ${coupon ? `<button type="button" class="link" data-coupon-rm>${esc(t('remove'))}</button>` : `<button type="button" class="link" data-coupon-apply>${esc(t('apply'))}</button>`}
+      </div>
+      ${priceErr ? `<p class="err m0" role="alert">${esc(priceErr)}</p>` : ''}
+      ${ok ? `<p class="promo-ok${burst ? ' burst' : ''}" role="status">${icons.check}<span>${esc(t('off_saved', { c: coupon, x: money(T.disc, T.discU) }))}</span>${burst ? `<i class="confetti" aria-hidden="true">${'<b></b>'.repeat(10)}</i>` : ''}</p>` : ''}
+      ${offerList(T.sub)}
+    </div>`;
+  }
   function wireCoupon(scope) {
     const f = scope.querySelector('[data-coupon-form]'); if (!f) return;
-    f.onsubmit = e => { e.preventDefault(); coupon = f.querySelector('[data-coupon-in]').value.trim().toUpperCase(); save(); reprice(); };
-    f.querySelector('[data-coupon-rm]')?.addEventListener('click', () => { coupon = ''; priced = null; priceErr = ''; save(); render(); });
+    const input = f.querySelector('[data-coupon-in]');
+    const apply = code => {
+      code = String(code || '').trim().toUpperCase(); if (!code) return;
+      coupon = code; fresh = code; priced = null; priceErr = ''; save(); render(); reprice();
+    };
+    f.querySelector('[data-coupon-apply]')?.addEventListener('click', () => apply(input.value));
+    // checkout ke bade form ke andar hai — Enter se order submit na ho
+    input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); apply(input.value); } });
+    f.querySelector('[data-coupon-rm]')?.addEventListener('click', () => { coupon = ''; fresh = ''; priced = null; priceErr = ''; save(); render(); });
+    scope.querySelectorAll('[data-offer]').forEach(b => { b.onclick = () => apply(b.dataset.offer); });
   }
 
   function render() {

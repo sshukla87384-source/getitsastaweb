@@ -364,7 +364,7 @@
   async function loadCoupons() {
     try { coupons = (await call('/api/admin/coupons')).filter(c => c.note !== 'newsletter' && c.note !== 'referral'); } catch (e) { toast(e.message); return; }
     $('#couponTbl tbody').innerHTML = coupons.length ? coupons.map(c => `<tr data-cid="${c.id}" tabindex="0">
-      <td><strong class="mono">${esc(c.code)}</strong>${c.email ? `<br><small class="muted">${c.note === 'newsletter' ? 'Newsletter • ' : ''}sirf ${esc(c.email)}${c.first_order ? ' • pehla order' : ''}</small>` : ''}</td>
+      <td><strong class="mono">${esc(c.code)}</strong>${c.show_offer ? '<br><small class="muted">Offer: cart / checkout par dikhta hai</small>' : ''}${c.first_order && !c.email ? '<br><small class="muted">Sirf pehla order</small>' : ''}${c.email ? `<br><small class="muted">${c.note === 'newsletter' ? 'Newsletter • ' : ''}sirf ${esc(c.email)}${c.first_order ? ' • pehla order' : ''}</small>` : ''}</td>
       <td>${c.kind === 'percent' ? `${c.value}%${c.max_discount ? ` (max ${inr(c.max_discount)})` : ''}` : inr(c.value)}</td>
       <td class="mono">${c.min_total ? inr(c.min_total) : '—'}</td>
       <td class="mono">${c.used}${c.max_uses ? ' / ' + c.max_uses : ''}</td>
@@ -381,6 +381,7 @@
     $('#c_min').value = c?.min_total ?? 0; $('#c_maxd').value = c?.max_discount ?? 0; $('#c_uses').value = c?.max_uses ?? 0;
     const exp = c?.expires_at ? new Date(c.expires_at.replace(' ', 'T') + 'Z').toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }) : '';
     $('#c_exp').value = exp; $('#c_active').checked = c ? c.active : true;
+    $('#c_peruser').value = c?.per_user ?? 0; $('#c_first').checked = !!c?.first_order; $('#c_show').checked = !!c?.show_offer;
     $('#cDelete').hidden = !c; showErr($('#cErr'));
     drawer('#couponDrawer', true); $('#c_code').focus();
   }
@@ -388,7 +389,7 @@
   $('#couponTbl tbody').addEventListener('click', e => { const r = e.target.closest('tr[data-cid]'); if (r) openCoupon(coupons.find(c => c.id === +r.dataset.cid)); });
   $('#cpForm').onsubmit = async e => {
     e.preventDefault(); showErr($('#cErr'));
-    const body = { code: $('#c_code').value, kind: $('#c_kind').value, value: $('#c_value').value, min_total: $('#c_min').value, max_discount: $('#c_maxd').value, max_uses: $('#c_uses').value, expires_at: $('#c_exp').value, active: $('#c_active').checked };
+    const body = { code: $('#c_code').value, kind: $('#c_kind').value, value: $('#c_value').value, min_total: $('#c_min').value, max_discount: $('#c_maxd').value, max_uses: $('#c_uses').value, expires_at: $('#c_exp').value, active: $('#c_active').checked, per_user: $('#c_peruser').value, first_order: $('#c_first').checked, show_offer: $('#c_show').checked };
     try { await call(editingC ? `/api/admin/coupons/${editingC.id}` : '/api/admin/coupons', { method: editingC ? 'PUT' : 'POST', body }); toast('Coupon save ho gaya'); drawer('#couponDrawer', false); loadCoupons(); }
     catch (ex) { showErr($('#cErr'), ex.message); }
   };

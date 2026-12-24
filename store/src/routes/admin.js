@@ -219,19 +219,21 @@ module.exports = api => {
   });
 
   // ---------- Coupons ----------
-  api.get('/api/admin/coupons', requireAdmin, () => db.prepare('SELECT * FROM coupons ORDER BY id DESC').all().map(r => ({ ...r, active: !!r.active })));
+  api.get('/api/admin/coupons', requireAdmin, () => db.prepare('SELECT * FROM coupons ORDER BY id DESC').all().map(r => ({ ...r, active: !!r.active, show_offer: !!r.show_offer, first_order: !!r.first_order })));
   function saveCoupon(body, id) {
     const c = {
       code: str(body.code, 30).toUpperCase().replace(/[^A-Z0-9_-]/g, ''), kind: body.kind === 'flat' ? 'flat' : 'percent',
       value: int(body.value), min_total: Math.max(0, int(body.min_total) || 0), max_discount: Math.max(0, int(body.max_discount) || 0),
       max_uses: Math.max(0, int(body.max_uses) || 0), active: body.active === false ? 0 : 1,
       expires_at: /^\d{4}-\d{2}-\d{2}$/.test(str(body.expires_at)) ? `${body.expires_at} 18:29:59` : null,   // IST raat 11:59
+      show_offer: body.show_offer ? 1 : 0, first_order: body.first_order ? 1 : 0, per_user: Math.max(0, int(body.per_user) || 0),
     };
     if (c.code.length < 3) fail(400, 'Coupon code kam se kam 3 letters ka ho (A-Z, 0-9).');
     if (!(c.value > 0) || (c.kind === 'percent' && c.value > 90)) fail(400, c.kind === 'percent' ? 'Discount 1% se 90% ke beech rakho.' : 'Discount amount 0 se zyada ho.');
     try {
-      if (id) db.prepare('UPDATE coupons SET code=?, kind=?, value=?, min_total=?, max_discount=?, max_uses=?, active=?, expires_at=? WHERE id=?').run(c.code, c.kind, c.value, c.min_total, c.max_discount, c.max_uses, c.active, c.expires_at, id);
-      else id = Number(db.prepare('INSERT INTO coupons (code, kind, value, min_total, max_discount, max_uses, active, expires_at) VALUES (?,?,?,?,?,?,?,?)').run(c.code, c.kind, c.value, c.min_total, c.max_discount, c.max_uses, c.active, c.expires_at).lastInsertRowid);
+      const cols = Object.keys(c), vals = Object.values(c);
+      if (id) db.prepare(`UPDATE coupons SET ${cols.map(k => k + '=?').join(', ')} WHERE id=?`).run(...vals, id);
+      else id = Number(db.prepare(`INSERT INTO coupons (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(',')})`).run(...vals).lastInsertRowid);
     } catch (e) { if (String(e.message).includes('UNIQUE')) fail(409, 'Ye coupon code pehle se hai.'); throw e; }
     return { id };
   }

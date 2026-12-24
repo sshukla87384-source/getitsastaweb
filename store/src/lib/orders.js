@@ -76,6 +76,8 @@ function checkCouponOwner(c, email) {
   if (c.ref_owner_email && c.ref_owner_email === String(email || '').toLowerCase()) fail(400, 'Apna referral code khud par nahi chalta — ise dosto ko bhejo.');
   if (c.email && c.email !== String(email || '').toLowerCase()) fail(400, 'Ye coupon kisi aur email ke liye hai. Wahi email daalo jis par coupon aaya tha.');
   if (c.first_order && db.prepare("SELECT 1 FROM orders WHERE email = ? AND status IN ('paid','delivered') LIMIT 1").get(String(email || '').toLowerCase())) fail(400, 'Ye coupon sirf pehle order ke liye hai.');
+  // verifying bhi gino: UTR daal chuka order dobara wahi code na le
+  if (c.per_user > 0 && email && db.prepare("SELECT COUNT(*) n FROM orders WHERE email = ? AND coupon_code = ? AND status IN ('verifying','paid','delivered')").get(String(email).toLowerCase(), c.code).n >= c.per_user) fail(400, 'Ye coupon aap pehle hi use kar chuke ho.');
 }
 
 function createOrder({ customerId, name, email, phone, items, coupon, currency = 'INR', lang = '' }) {
