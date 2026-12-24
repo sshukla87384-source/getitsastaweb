@@ -62,7 +62,9 @@ const GSI_CSP = SECURITY_HEADERS['Content-Security-Policy']
   .replace("script-src 'self'", "script-src 'self' https://accounts.google.com/gsi/client")
   .replace("style-src 'self'", "style-src 'self' https://accounts.google.com/gsi/style")
   .replace("connect-src 'self'", "connect-src 'self' https://accounts.google.com/gsi/")
-  .replace("frame-src 'none'", 'frame-src https://accounts.google.com/gsi/');
+  .replace("frame-src 'none'", 'frame-src https://accounts.google.com/gsi/')
+  // Google ke "G" icon ka ek hi inline style (clip-path); hash se, baaki inline style band hi hain
+  + "; style-src-attr 'unsafe-hashes' 'sha256-qhuPdMIyitsie5l+rVqi1rLMM5kKX8GH2i6ece7IvkY='";
 
 // Clean URLs → HTML pages
 const PAGES = [
