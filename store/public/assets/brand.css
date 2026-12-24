@@ -21,8 +21,9 @@
   --shadow:0 10px 30px -14px rgba(0,0,0,.6); --hero-bg:#241A57; --hero-fg:#F1EEFF; --hero-line:#3A2F75; color-scheme:dark}
 
 *{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--paper);color:var(--ink);font:400 16px/1.55 var(--body);-webkit-font-smoothing:antialiased}
+/* Page kabhi screen se chauda na ho (phone par zoom-out / right side patti). clip = sticky header chalta rahta hai */
+html{-webkit-text-size-adjust:100%;overflow-x:clip}
+body{overflow-x:clip;margin:0;background:var(--paper);color:var(--ink);font:400 16px/1.55 var(--body);-webkit-font-smoothing:antialiased}
 img{max-width:100%}
 [hidden]{display:none!important}
 a{color:var(--brand)}
@@ -1164,8 +1165,9 @@ footer .logo img{width:34px;height:34px}
 @keyframes hint-bob{50%{transform:translateY(-4px)}}
 
 /* ---------- Scroll par 3D entry ---------- */
-.reveal.reveal{opacity:0;transform:perspective(900px) translateY(42px) rotateX(-16deg) scale(.96);transform-origin:50% 100%}
-.reveal.reveal.in{opacity:1;transform:none;transition:opacity .6s ease var(--d,0ms),transform .8s cubic-bezier(.18,.89,.32,1.2) var(--d,0ms)}
+/* Upar ke kinare par kabza, neeche ka hissa peeche jhuka: har point peeche hi jaata hai, isliye block apni chaudai se bahar kabhi nahi nikalta */
+.reveal.reveal{opacity:0;transform:perspective(900px) translateY(42px) rotateX(var(--tilt,-16deg)) scale(.96);transform-origin:50% 0}
+.reveal.reveal.in{opacity:1;transform:none;transition:opacity .6s ease var(--d,0ms),transform .8s cubic-bezier(.16,.84,.3,1) var(--d,0ms)}
 
 /* ---------- Bachat Meter ---------- */
 .bachat{padding-block:56px 8px}
@@ -1307,7 +1309,7 @@ footer.site .foot-official{order:3;flex-basis:100%;display:flex;align-items:flex
 /* ---------- Tool Finder (3D cards) ---------- */
 .hero-find{display:inline-flex;gap:6px;align-items:center;margin-top:14px;font-weight:600;font-size:15px;text-decoration:underline;text-underline-offset:4px;text-decoration-color:color-mix(in srgb,currentColor 40%,transparent)}
 .hero .hero-find{color:var(--sasta)}
-.finder{padding:56px 0 8px}
+.finder{padding:56px 0 8px;overflow-x:clip}
 .tf-stage{perspective:1200px;border-radius:28px;padding:22px;background:var(--surface);border:1px solid var(--line);box-shadow:0 12px 0 -6px var(--brand-soft),0 30px 50px -32px rgba(40,10,120,.45);min-height:220px}
 .tf-head{display:grid;grid-template-columns:80px 1fr 80px;align-items:center;gap:8px;margin-bottom:18px}
 .tf-q{margin:0;text-align:center;font:700 18px/1.25 var(--display);letter-spacing:-.02em}
@@ -1326,7 +1328,8 @@ footer.site .foot-official{order:3;flex-basis:100%;display:flex;align-items:flex
 .tf-card:active{translate:0 4px;box-shadow:0 3px 0 -1px color-mix(in srgb,var(--brand) 30%,var(--line))}
 .tf-card.chosen{animation:tfChosen .34s ease-in forwards}
 @keyframes tfChosen{to{transform:perspective(700px) rotateY(180deg) scale(.92);opacity:.25}}
-.tf-card strong{font:700 15.5px/1.25 var(--display);letter-spacing:-.02em;color:var(--ink)}
+.tf-card{min-width:0}
+.tf-card strong{font:700 15.5px/1.25 var(--display);letter-spacing:-.02em;color:var(--ink);max-width:100%;overflow-wrap:anywhere}
 .tf-card small{color:var(--muted)}
 .tf-art{border-radius:14px}
 .tf-cards.budget{grid-template-columns:repeat(3,minmax(0,1fr));max-width:720px;margin:0 auto}
@@ -1349,7 +1352,7 @@ footer.site .foot-official{order:3;flex-basis:100%;display:flex;align-items:flex
 .tf-actions .btn{flex:1 1 auto;padding:10px 12px}
 .tf-again{display:flex;margin:18px auto 0}
 @media (max-width:760px){.tf-results{grid-template-columns:1fr}.tf-res .cover{aspect-ratio:2/1}.tf-stage{padding:16px;border-radius:22px}.tf-head{grid-template-columns:56px 1fr 56px}.tf-q{font-size:16px}}
-@media (max-width:520px){.tf-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.tf-cards.budget{grid-template-columns:1fr}.tf-cards.budget .tf-card{grid-template-columns:auto 1fr;justify-items:start;align-items:center;text-align:left;column-gap:14px}.tf-cards.budget .tf-coins{height:44px;margin:0}}
+@media (max-width:520px){.tf-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.tf-card{padding:10px 8px 12px}.tf-card strong{font-size:clamp(11.5px,3.6vw,15.5px)}.tf-card small{font-size:12.5px}.tf-cards:not(.budget)>.tf-card:last-child:nth-child(odd){grid-column:1/-1;justify-self:center;width:calc(50% - 6px)}.tf-cards.budget{grid-template-columns:1fr}.tf-cards.budget .tf-card{grid-template-columns:auto 1fr;justify-items:start;align-items:center;text-align:left;column-gap:14px}.tf-cards.budget .tf-coins{height:44px;margin:0}}
 @media (prefers-reduced-motion:reduce){.sale-glow,.sale-kicker i,.coin3d,.flip .fold,.tf-view,.tf-res{animation:none!important}.sale-box,.tf-card,.tf-res{transform:none!important}}
 
 /* ---------- Continue with Google ---------- */

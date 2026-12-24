@@ -22,6 +22,9 @@
       seen.add(el);
       if (el.getBoundingClientRect().top < innerHeight) return;
       el.style.setProperty('--d', `${([...el.parentElement.children].indexOf(el) % 4) * 80}ms`);
+      // lambe block (phone par) kam jhukte hain, warna neeche ka hissa bahut door chala jaata hai
+      const h = el.offsetHeight;
+      if (h > 320) el.style.setProperty('--tilt', `${(-Math.asin(88 / h) * 180 / Math.PI).toFixed(1)}deg`);
       el.classList.add('reveal');
       io.observe(el);
     });

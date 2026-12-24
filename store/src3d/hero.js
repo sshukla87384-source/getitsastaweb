@@ -79,9 +79,9 @@ async function init() {
     .forEach(([make, k, at, rot]) => { const o = make(); o.scale.setScalar(k); float(o, { at, rot, bob: .16, speed: .7, near: true, sway: true }); });
   [[-.3, 2.35, -.3, .2, C.white], [2.35, 1.0, .8, .14, C.sasta], [-3.2, 1.45, .6, .12, C.sasta], [.6, -2.45, .7, .12, C.white], [1.9, 2.45, -1, .1, C.white], [-1.7, -1.6, -.6, .14, C.violetL]]
     .forEach(([x, y, z, s, c]) => float(sparkle(s, c), { at: [x, y, z], near: true, twinkle: true, spin: [0, .8, 0] }));
-  // poore hero mein door wale coins (screen fraction mein)
+  // poore hero mein door wale coins (screen fraction mein); phone par sirf beech wale, taaki upar/neeche ke text par na aayein
   [[.025, .02, -5, .34], [.47, .05, -6, .36], [.455, .93, -4, .26], [.965, .14, -5, .4], [.36, .015, -3, .26], [.55, .52, -7, .34], [.93, .9, -6, .34], [.22, .02, -8, .4]]
-    .forEach(([fx, fy, z, r], i) => (innerWidth > 860 || fy > .1) && float(coin(r, i % 3 === 2 ? '$' : '₹'), { frac: [fx, fy], z, spin: [.18, .4 + (i % 4) * .15, .08], rot: [i, i * 2, i * .5], bob: .2, speed: .55, far: true }));
+    .forEach(([fx, fy, z, r], i) => (innerWidth > 860 || (fy > .1 && fy < .8)) && float(coin(r, i % 3 === 2 ? '$' : '₹'), { frac: [fx, fy], z, spin: [.18, .4 + (i % 4) * .15, .08], rot: [i, i * 2, i * .5], bob: .2, speed: .55, far: true }));
 
   // ---------- gehrai wale chamakte kan (depth particles) ----------
   const dotTex = canvasTex(64, 64, g => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.35, 'rgba(214,204,255,.75)'); r.addColorStop(1, 'rgba(214,204,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); });
