@@ -10,10 +10,11 @@
     const cats = [...new Set(PRODUCTS.map(p => p.category))];
     const tick = [...cats, ...PRODUCTS.slice(0, 8).map(p => p.name)];
     $('#ticker').innerHTML = [...tick, ...tick].map(t => `<span>${esc(t)}</span>`).join('');
+    const back = $('#ticker2'); if (back) back.innerHTML = [...tick, ...tick].reverse().map(t => `<span>${esc(t)}</span>`).join('');
     $('#shopSub').textContent = t('n_products', { n: PRODUCTS.length, c: cats.length });
     const h = decodeURIComponent(location.hash.slice(1));
     if (cats.includes(h)) cat = h;
-    renderChips(); renderGrid(); heroTags();
+    renderChips(); renderGrid(); heroTags(); maxOff();
     const wa = $('#ctaWa'); if (wa) { if (d.settings.whatsapp) wa.href = `https://wa.me/${encodeURIComponent(d.settings.whatsapp)}`; else wa.hidden = true; }
   }).catch(e => {
     $('#grid').innerHTML = `<div class="empty">${esc(t('load_fail'))} ${esc(e.message)}<br><br><button class="btn btn-ghost" id="retry">${esc(t('retry'))}</button></div>`;
@@ -60,7 +61,13 @@
     else if (t.dataset.add) GIS.cart.add(+t.dataset.add, t);
     else if (t.dataset.buynow) GIS.cart.buyNow(+t.dataset.buynow, null);
   });
-  document.addEventListener('gis-locale', () => { if (PRODUCTS.length) { $('#shopSub').textContent = t('n_products', { n: PRODUCTS.length, c: new Set(PRODUCTS.map(p => p.category)).size }); renderChips(); renderGrid(); heroTags(); } });
+  document.addEventListener('gis-locale', () => { if (PRODUCTS.length) { $('#shopSub').textContent = t('n_products', { n: PRODUCTS.length, c: new Set(PRODUCTS.map(p => p.category)).size }); renderChips(); renderGrid(); heroTags(); maxOff(); } });
+  // "X% tak sasta" wala daawa asli prices se: sabse bada discount
+  function maxOff() {
+    const el = $('#heroOff'); if (!el) return;
+    const x = Math.max(0, ...PRODUCTS.flatMap(p => p.plans.map(pl => (pl.mrp > pl.price ? Math.round((1 - pl.price / pl.mrp) * 100) : 0))));
+    if (x > 0) { el.removeAttribute('data-i18n'); el.textContent = t('hero_eyebrow_x', { x }); }
+  }
   // Hero ke 3 price tags: asli products se, chuni currency mein
   function heroTags() {
     const picks = ['CapCut Pro', 'ChatGPT Plus', 'Canva Pro'].map(n => PRODUCTS.find(p => p.name === n)).filter(Boolean);

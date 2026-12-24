@@ -49,19 +49,29 @@ const GIS = (() => {
   // CSP inline style allow nahi karta — colors aur widths JS se
   function paint(root = document) {
     $$('[data-bg]', root).forEach(el => { el.style.background = el.dataset.bg; });
+    $$('[data-tint]', root).forEach(el => { el.style.setProperty('--tint', el.dataset.tint); });
     $$('[data-w]', root).forEach(el => { el.style.width = Math.max(0, Math.min(100, +el.dataset.w)) + '%'; });
   }
 
-  // Product ki photo, ya photo na ho to rangeen tile
+  // Product ki photo, ya photo na ho to 3D artwork (naam, warna category se chuni jaati hai)
+  const ART = [
+    [/\bapi\b|credit|developer|cursor|copilot/i, 'code'], [/chatgpt|gpt|claude|chat/i, 'chat'], [/gemini/i, 'gem'], [/perplexity|search/i, 'search'],
+    [/youtube|netflix|prime video|amazon prime|hotstar|\bott\b|\btv\b|crunchyroll|sony ?liv|zee5/i, 'tv'], [/spotify|music|gaana|saavn/i, 'headphones'],
+    [/capcut|premiere|clip/i, 'clapper'], [/filmora|video/i, 'reel'], [/canva|figma|picsart/i, 'palette'], [/adobe|creative cloud|photoshop|illustrator/i, 'layers'],
+    [/grammarly|quillbot|writ/i, 'writing'], [/microsoft|office|365|notion|workspace|google one/i, 'docs'],
+  ];
+  const ART_CAT = { 'ai tools': 'chip', 'video editing': 'clapper', design: 'palette', productivity: 'docs', entertainment: 'headphones' };
+  const artFor = p => (ART.find(([re]) => re.test(p.name || '')) || [])[1] || ART_CAT[String(p.category || '').toLowerCase()] || 'gift';
+  const art = p => `<img src="/assets/art/${artFor(p)}.webp" alt="" width="720" height="540" loading="lazy" decoding="async">`;
   function cover(p, cls = 'cover') {
     return p.image
       ? `<div class="${cls} has-img"><img src="${esc(p.image)}" alt="${esc(p.name)}" loading="lazy" decoding="async"></div>`
-      : `<div class="${cls}" data-bg="${esc(p.color)}"><span>${esc(initials(p.name))}</span></div>`;
+      : `<div class="${cls} art" data-tint="${esc(p.color)}">${art(p)}</div>`;
   }
   function tile(p, cls = 'tile') {
     return p.image
       ? `<div class="${cls} has-img"><img src="${esc(p.image)}" alt="" loading="lazy"></div>`
-      : `<div class="${cls}" data-bg="${esc(p.color)}">${esc(initials(p.name))}</div>`;
+      : `<div class="${cls} art" data-tint="${esc(p.color)}">${art(p)}</div>`;
   }
 
   const toDate = s => (s ? new Date(String(s).replace(' ', 'T') + (String(s).includes('Z') ? '' : 'Z')) : null);

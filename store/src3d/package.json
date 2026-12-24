@@ -1,0 +1,7 @@
+{
+  "name": "getitsasta-3d",
+  "private": true,
+  "description": "3D hero aur product artwork ka source. Server ko iski zarurat nahi, sirf dobara build karne ke liye.",
+  "scripts": { "build": "./build.sh", "art": "./build.sh && python3 render.py" },
+  "devDependencies": { "esbuild": "0.28.2", "three": "0.188.0" }
+}

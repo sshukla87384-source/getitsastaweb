@@ -946,3 +946,130 @@ footer.site{border-top:1px solid var(--line)}
 .add.ghost{background:var(--surface);color:var(--ink);border:1.5px solid var(--line);box-shadow:none}
 .add.ghost:hover{border-color:var(--ink);filter:none}
 .add.ghost.done{background:var(--ok);border-color:var(--ok);color:#fff}
+
+/* =========================================================
+   3D redesign
+   ========================================================= */
+.announce{background:#0a0620;color:#efeaff}
+
+/* ---------- Hero: raat wala 3D stage (light aur dark dono theme mein) ---------- */
+.hero{--ink:#f6f3ff;--ink-2:#d6cffa;--muted:#aca3da;--line:rgba(255,255,255,.15);--surface:rgba(255,255,255,.07);--paper:#140c36;--brand:#a68cff;--shadow:0 14px 34px -18px rgba(0,0,0,.7);
+  color:var(--ink);background:radial-gradient(55% 75% at 76% 42%,rgba(109,66,255,.55),transparent 70%),radial-gradient(40% 55% at 6% 4%,rgba(242,56,90,.2),transparent 70%),linear-gradient(180deg,#0c0724 0%,#190f45 68%,#27156a 100%)}
+.hero .hero-bg{-webkit-mask-image:none;mask-image:none;overflow:hidden;
+  background:radial-gradient(34% 44% at 78% 46%,rgba(255,196,46,.2),transparent 70%),radial-gradient(rgba(255,255,255,.1) 1px,transparent 1.3px) 0 0/26px 26px}
+.hero .hero-bg::after{content:"";position:absolute;left:-60%;right:-60%;bottom:0;height:52%;transform:perspective(460px) rotateX(64deg);transform-origin:50% 100%;
+  background:linear-gradient(rgba(166,140,255,.34) 1.5px,transparent 1.5px) 0 0/100% 46px,linear-gradient(90deg,rgba(166,140,255,.3) 1.5px,transparent 1.5px) 0 0/68px 100%;
+  -webkit-mask-image:linear-gradient(transparent,#000 75%);mask-image:linear-gradient(transparent,#000 75%)}
+@media (prefers-reduced-motion:no-preference){.hero .hero-bg::after{animation:floor 2.4s linear infinite}@keyframes floor{to{background-position:0 46px,0 0}}}
+.hero .wrap{position:relative;z-index:1;padding-block:56px 76px}
+.hero h1{text-shadow:0 2px 0 rgba(0,0,0,.18),0 18px 40px rgba(8,3,30,.55)}
+.hero h1 .hl{text-shadow:none;box-shadow:0 6px 0 #c48a00,0 22px 34px -12px rgba(255,190,30,.55)}
+.hero .btn-primary{box-shadow:0 5px 0 #bd8600,0 18px 30px -10px rgba(255,196,46,.55);transition:transform .12s,box-shadow .12s,filter .12s}
+.hero .btn-primary:hover{transform:translateY(-2px);box-shadow:0 7px 0 #bd8600,0 22px 34px -10px rgba(255,196,46,.65)}
+.hero .btn-primary:active{transform:translateY(4px);box-shadow:0 1px 0 #bd8600}
+.hero .btn-ghost,.eyebrow-pill,.hero .trust>span{-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.hero-art{min-height:500px;touch-action:pan-y}
+.hero-art .halo{opacity:.42}
+.hero .tags-stage{margin-top:70px}
+.hero .swing{--ink:#1b1240;--ink-2:#3d3466;--muted:#6b6488;--paper:#190f45;background:#fff;color:#1b1240}
+.hero .swing.s2{background:#6d42ff;color:#fff;border-color:#8a66ff}
+.hero .swing.s2 .strike{color:#d9ceff}
+.hero .swing.s3{background:var(--sasta);color:var(--sasta-ink)}
+.hero-gl{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:0;transition:opacity .45s}
+.hero.has-3d .hero-gl{opacity:1}
+.hero.want-3d .tags-stage,.hero.has-3d .tags-stage{visibility:hidden}
+.hero-hint{display:none;position:absolute;left:50%;bottom:-40px;transform:translateX(-50%);margin:0;white-space:nowrap;font:600 12.5px/1 var(--body);letter-spacing:.02em;color:var(--ink-2);background:rgba(10,6,32,.55);border:1px solid var(--line);border-radius:999px;padding:9px 14px}
+.hero.has-3d .hero-hint{display:block}
+
+/* ---------- Ticker: do tirchhi 3D ribbons ---------- */
+.ribbons{position:relative;z-index:2;height:92px;margin:-40px 0 -10px;overflow-x:clip}
+.ribbons .ticker{position:absolute;left:-3%;right:-3%;top:22px;border:0;box-shadow:0 14px 28px -14px rgba(10,4,40,.55)}
+.ribbons .ticker.front{background:var(--sasta);color:#2b1d00;transform:rotate(-1.5deg)}
+.ribbons .ticker.back{background:#6d42ff;color:#fff;transform:rotate(2deg)}
+.ribbons .ticker .track span::after{color:currentColor;opacity:.45}
+@media (prefers-reduced-motion:no-preference){.ribbons .ticker.back .track{animation-direction:reverse;animation-duration:54s}}
+
+/* ---------- 3D artwork: product cover + tiles ---------- */
+.cover.art,.tile.art,.mini-card .cover.art{background:radial-gradient(85% 80% at 50% 18%,color-mix(in srgb,var(--tint,#5a2df4) 62%,#b7a4ff),transparent 72%),linear-gradient(170deg,var(--tint,#5a2df4) 35%,color-mix(in srgb,var(--tint,#5a2df4) 55%,#0c0620))}
+.cover.art::before{content:"";position:absolute;inset:0;background:radial-gradient(rgba(255,255,255,.14) 1px,transparent 1.3px) 0 0/18px 18px;-webkit-mask-image:linear-gradient(#000,transparent 80%);mask-image:linear-gradient(#000,transparent 80%)}
+.cover.art:not(.has-img)::before{background:radial-gradient(rgba(255,255,255,.14) 1px,transparent 1.3px) 0 0/18px 18px}
+.grid .cover.art{aspect-ratio:16/10}
+.cover.art img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;padding:1% 2% 0;transform:translate(var(--px,0),var(--py,0));transition:transform .18s ease-out,scale .3s cubic-bezier(.3,1.6,.5,1)}
+.card:hover .cover.art img{transform:translate(var(--px,0),var(--py,0));scale:1.09}
+.pd-media .cover.big.art{aspect-ratio:4/3;border-radius:24px}
+.pd-media{transform-style:preserve-3d}
+.tile.art::after{display:none}
+.tile.art img{width:100%;height:100%;object-fit:contain;scale:1.28}
+@media (hover:none) and (prefers-reduced-motion:no-preference){
+  .grid .cover.art img,.pd-media .cover.art img{animation:art-bob 4.6s ease-in-out infinite}
+  .grid .card:nth-child(2n) .cover.art img{animation-delay:-1.7s}
+  .grid .card:nth-child(3n) .cover.art img{animation-delay:-3.1s}
+}
+@keyframes art-bob{50%{translate:0 -6px;rotate:-1.2deg}}
+
+/* ---------- Card tilt + chamak ---------- */
+@media (hover:hover) and (prefers-reduced-motion:no-preference){
+  .grid:not(.mini) .card,.why-card,.step{transition:transform .14s ease-out,box-shadow .2s,border-color .2s}
+  .grid:not(.mini) .card:hover,.why-card:hover,.step:hover,.pd-media:hover{transform:perspective(900px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) translateY(-5px)}
+  .grid:not(.mini) .card::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .2s;background:radial-gradient(360px circle at var(--mx,50%) var(--my,0%),rgba(255,255,255,.16),transparent 48%)}
+  .grid:not(.mini) .card:hover::after{opacity:1}
+  .grid:not(.mini) .card:hover{box-shadow:0 34px 50px -28px rgba(40,18,120,.6)}
+}
+
+/* ---------- Why / How / CTA artwork ---------- */
+.why-card .art3d{width:100%;height:150px;object-fit:contain;margin:-8px 0 2px;transition:scale .3s cubic-bezier(.3,1.6,.5,1),translate .3s}
+.why-card:hover .art3d{scale:1.1;translate:0 -4px}
+.why-card{background-image:radial-gradient(90% 55% at 50% 0,color-mix(in srgb,var(--c,#6d42ff) 20%,transparent),transparent 75%)}
+.w1{--c:#f2385a}.w2{--c:#ffc233}.w3{--c:#2fd39a}.w4{--c:#8a63ff}
+.how .steps{margin-top:58px}
+.step .art3d{position:absolute;right:2px;top:-54px;width:178px;height:134px;object-fit:contain;pointer-events:none;transition:scale .3s cubic-bezier(.3,1.6,.5,1),rotate .3s}
+.step:hover .art3d{scale:1.12;rotate:-4deg}
+.cta-card{background:radial-gradient(60% 120% at 62% 50%,rgba(109,66,255,.65),transparent 70%),linear-gradient(120deg,#140b3a,#2a1672);color:#f6f3ff}
+.cta-card>div:first-child{flex:1 1 300px}
+.cta-card>.art3d{width:200px;height:160px;object-fit:contain;margin:-26px 0}
+@media (prefers-reduced-motion:no-preference){.cta-card>.art3d{animation:art-bob 4.6s ease-in-out infinite}}
+
+/* ---------- Udta coin ---------- */
+.fly-coin{position:fixed;z-index:90;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;pointer-events:none;font:800 18px/1 var(--body);font-style:normal;color:#8a5200;
+  background:radial-gradient(circle at 34% 28%,#fff0b8,#ffc233 55%,#d98a00);border:2px solid #ffe08a;box-shadow:0 8px 18px -6px rgba(120,70,0,.7)}
+
+/* ---------- Scroll par cheezein 3D mein ubhar ke aayein (sirf jahan browser support kare) ---------- */
+@media (prefers-reduced-motion:no-preference){
+  @supports (animation-timeline:view()){
+    .shop-head,.sec-head,.grid:not(.mini) .card,.why-card,.step,.cta-card{animation:rise linear both;animation-timeline:view();animation-range:entry 0% entry 75%}
+    @keyframes rise{from{opacity:0;translate:0 52px;scale:.93}to{opacity:1;translate:0 0;scale:1}}
+  }
+}
+
+/* ---------- Mobile ---------- */
+@media (max-width:860px){
+  .hero .wrap{display:flex;flex-direction:column;align-items:flex-start;padding-block:28px 62px;gap:0}
+  .hero-copy{display:contents}
+  .hero .eyebrow-pill{order:0}
+  .hero h1{order:1;margin-bottom:0}
+  .hero-art{order:2;width:100%;min-height:336px;margin:0 0 54px}
+  .hero .cta{order:3;margin-bottom:22px}
+  .hero p.lead{order:4;margin-bottom:0}
+  .hero .trust{order:5}
+  .hero .tags-stage{margin:40px auto 0}
+  .step .art3d{width:124px;height:96px;top:-30px;right:0}
+  .how .steps{margin-top:40px;gap:40px}
+  .cta-card>.art3d{width:100%;height:170px;margin:-6px 0;order:-1}
+}
+@media (min-width:561px) and (max-width:860px){.hero-art{min-height:420px}}
+@media (max-width:560px){
+  .why-card{grid-template-rows:auto 1fr}
+  .why-card .art3d{grid-row:span 2;width:92px;height:84px;margin:0 -4px 0 -8px}
+  .step .art3d{width:96px;height:72px;top:-34px;right:0}
+}
+@media (max-width:460px){
+  .bar .wrap{gap:8px}
+  .logo{gap:7px}
+  .bar .logo img{width:28px;height:28px}
+  .logo .word{font-size:15px}
+  .bar .logo .word{display:inline}
+  .acct-btn>span{display:none}
+  .acct-btn{padding:9px}
+}
+@media (max-width:380px){.bar .logo{gap:6px}.bar .logo .word{font-size:13.5px}}
+@media (max-width:339px){.bar .logo .word{display:none}}

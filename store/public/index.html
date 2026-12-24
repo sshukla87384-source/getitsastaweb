@@ -9,6 +9,11 @@
 <meta property="og:title" content="Get It Sasta">
 <meta property="og:description" content="Premium tools. Sasta price.">
 <meta property="og:type" content="website">
+<meta property="og:url" content="https://getitsasta.com/">
+<meta property="og:image" content="https://getitsasta.com/assets/art/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -27,7 +32,7 @@
 </div></header>
 <section class="hero"><div class="hero-bg" aria-hidden="true"></div><div class="wrap">
   <div class="hero-copy">
-    <p class="eyebrow-pill"><span class="dot"></span><span data-i18n="hero_eyebrow">Up to 25% below official prices · Same-day delivery</span></p>
+    <p class="eyebrow-pill"><span class="dot"></span><span id="heroOff" data-i18n="hero_eyebrow">Official se sasta · Same-day delivery</span></p>
     <h1>Premium tools.<br><span class="hl">Sasta</span> price.</h1>
     <p class="lead" data-i18n-intl="hero_lead_intl" data-i18n-in="hero_lead">AI, video editing, design and entertainment subscriptions in one place. Pay by UPI or crypto, same-day delivery right to your order page.</p>
     <div class="cta">
@@ -44,10 +49,15 @@
     <div class="swing s1"><span class="tag-off">−22%</span><div class="nm">CapCut Pro</div><div class="pr">₹469</div><div class="row"><span class="strike">₹599</span><span class="mono">1 mo</span></div></div>
     <div class="swing s2"><span class="tag-off">−22%</span><div class="nm">ChatGPT Plus</div><div class="pr">₹1,559</div><div class="row"><span class="strike">₹1,999</span><span class="mono">1 mo</span></div></div>
     <div class="swing s3"><span class="tag-off">−22%</span><div class="nm">Canva Pro</div><div class="pr">₹389</div><div class="row"><span class="strike">₹499</span><span class="mono">1 mo</span></div></div>
-  </div></div>
+  </div>
+    <p class="hero-hint" data-i18n="hero_hint">Swing a price tag · tap it to open</p>
+  </div>
 </div></section>
 
-<div class="ticker" aria-hidden="true"><div class="track" id="ticker"></div></div>
+<div class="ribbons" aria-hidden="true">
+  <div class="ticker back"><div class="track" id="ticker2"></div></div>
+  <div class="ticker front"><div class="track" id="ticker"></div></div>
+</div>
 
 <main class="shop" id="shop"><div class="wrap">
   <div class="shop-head">
@@ -68,19 +78,19 @@
 <section class="why"><div class="wrap">
   <div class="sec-head"><p class="kicker" data-i18n="why_kicker">Why Get It Sasta</p><h2 data-i18n="why_title">Premium tools, without the premium price</h2></div>
   <div class="why-grid">
-    <div class="why-card w1"><span class="wi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg></span><strong data-i18n="w1_t">Real savings</strong><p data-i18n="w1_p">Every plan is priced below the official rate — you see exactly how much you save.</p></div>
-    <div class="why-card w2"><span class="wi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></span><strong data-i18n="w2_t">Same-day delivery</strong><p data-i18n="w2_p">Details land on your private order page as soon as payment is verified.</p></div>
-    <div class="why-card w3"><span class="wi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6z"/><path d="m8.8 12.2 2.2 2.2 4.3-4.6"/></svg></span><strong data-i18n="w3_t">Warranty included</strong><p data-i18n="w3_p">If something stops working during your plan, we replace it or refund the rest.</p></div>
-    <div class="why-card w4"><span class="wi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M14.8 9.2c-.6-.8-1.6-1.2-2.8-1.2-1.7 0-3 .9-3 2.2 0 3 6 1.6 6 4.6 0 1.3-1.3 2.2-3 2.2-1.3 0-2.4-.5-3-1.4M12 6v2m0 8v2"/></svg></span><strong data-i18n="w4_t">Pay your way</strong><p data-i18n="w4_p">UPI in India, or USDT / Binance Pay from anywhere in the world.</p></div>
+    <div class="why-card w1"><img class="art3d" src="/assets/art/saving.webp" alt="" width="720" height="540" loading="lazy" decoding="async"><strong data-i18n="w1_t">Real savings</strong><p data-i18n="w1_p">Every plan is priced below the official rate — you see exactly how much you save.</p></div>
+    <div class="why-card w2"><img class="art3d" src="/assets/art/bolt.webp" alt="" width="720" height="540" loading="lazy" decoding="async"><strong data-i18n="w2_t">Same-day delivery</strong><p data-i18n="w2_p">Details land on your private order page as soon as payment is verified.</p></div>
+    <div class="why-card w3"><img class="art3d" src="/assets/art/shield.webp" alt="" width="720" height="540" loading="lazy" decoding="async"><strong data-i18n="w3_t">Warranty included</strong><p data-i18n="w3_p">If something stops working during your plan, we replace it or refund the rest.</p></div>
+    <div class="why-card w4"><img class="art3d" src="/assets/art/coins.webp" alt="" width="720" height="540" loading="lazy" decoding="async"><strong data-i18n="w4_t">Pay your way</strong><p data-i18n="w4_p">UPI in India, or USDT / Binance Pay from anywhere in the world.</p></div>
   </div>
 </div></section>
 
 <section class="how" id="how"><div class="wrap">
   <div class="sec-head"><p class="kicker" data-i18n="how_kicker">3 simple steps</p><h2 data-i18n="how_title">How ordering works</h2></div>
   <div class="steps">
-    <div class="step"><span class="k">1</span><strong data-i18n="s1_t">Add to cart</strong><p data-i18n="s1_p">Pick a product and plan, enter name, email and mobile to place the order.</p></div>
-    <div class="step"><span class="k">2</span><strong data-i18n="s2_t">Pay</strong><p data-i18n="s2_p">On the order page pay by UPI (India) or crypto — USDT / Binance Pay (worldwide).</p></div>
-    <div class="step"><span class="k">3</span><strong data-i18n="s3_t">Get delivery</strong><p data-i18n="s3_p">As soon as payment is verified, details appear on your order page. Keep the link.</p></div>
+    <div class="step"><img class="art3d" src="/assets/art/bag.webp" alt="" width="720" height="540" loading="lazy" decoding="async"><span class="k">1</span><strong data-i18n="s1_t">Add to cart</strong><p data-i18n="s1_p">Pick a product and plan, enter name, email and mobile to place the order.</p></div>
+    <div class="step"><img class="art3d" src="/assets/art/phone.webp" alt="" width="720" height="540" loading="lazy" decoding="async"><span class="k">2</span><strong data-i18n="s2_t">Pay</strong><p data-i18n="s2_p">On the order page pay by UPI (India) or crypto — USDT / Binance Pay (worldwide).</p></div>
+    <div class="step"><img class="art3d" src="/assets/art/gift.webp" alt="" width="720" height="540" loading="lazy" decoding="async"><span class="k">3</span><strong data-i18n="s3_t">Get delivery</strong><p data-i18n="s3_p">As soon as payment is verified, details appear on your order page. Keep the link.</p></div>
   </div>
   <div class="faq-wrap">
   <div class="sec-head"><p class="kicker">FAQ</p><h2 data-i18n="faq_title">Questions, answered</h2><p class="muted" data-i18n="faq_p">Still stuck? Message us on WhatsApp — a real person replies.</p></div>
@@ -93,6 +103,7 @@
 
 <section class="cta-band"><div class="wrap"><div class="cta-card">
   <div><h2 data-i18n="cta_title">Start saving on your favourite tools</h2><p data-i18n="cta_p">Pick a plan, pay in a minute, get it the same day.</p></div>
+  <img class="art3d" src="/assets/art/gift.webp" alt="" width="720" height="540" loading="lazy" decoding="async">
   <div class="cta-btns"><a class="btn btn-primary btn-lg" href="#shop" data-i18n="see_products">See products</a><a class="btn btn-wa-ghost btn-lg" id="ctaWa" href="#" target="_blank" rel="noopener" data-i18n="wa_chat">Chat on WhatsApp</a></div>
 </div></div></section>
 
@@ -105,6 +116,8 @@
 <script src="/assets/locale.js"></script>
 <script src="/assets/cart.js"></script>
 <script src="/assets/app.js"></script>
+<script src="/assets/fx.js"></script>
+<script type="module" src="/assets/hero3d.js"></script>
 <script src="/assets/newsletter.js"></script>
 <script src="/assets/chat.js"></script>
 </body>

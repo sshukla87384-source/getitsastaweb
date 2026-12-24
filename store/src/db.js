@@ -346,7 +346,7 @@ const DEFAULT_SETTINGS = {
   upi_id: 'yourname@upi',
   upi_name: 'Get It Sasta',
   upi_qr: '',
-  whatsapp: '919999999999',
+  whatsapp: '919250555035',
   support_email: 'support@getitsasta.com',
   pay_upi: '1',          // BharatPe / UPI QR + UTR on/off
   pay_crypto: '1',       // Get It Sasta Pay (alag app) se crypto on/off
@@ -374,6 +374,8 @@ const DEFAULT_SETTINGS = {
 };
 const insSetting = db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)');
 for (const [k, v] of Object.entries(DEFAULT_SETTINGS)) insSetting.run(k, v);
+// Purana dummy WhatsApp number asli number se badlo (admin ne koi aur number daala ho to use mat chhedo)
+db.prepare("UPDATE settings SET value = '919250555035' WHERE key = 'whatsapp' AND value = '919999999999'").run();
 
 // ---- Seed text + default language: English (sirf jo admin ne badla nahi) ----
 const SEED_DETAILS = "What you get:\n• All premium features\n• Activation on your own account\n• Warranty: replacement for the full plan period\n\nDelivery: on your order page and by email once payment is verified.";
