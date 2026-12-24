@@ -54,9 +54,9 @@ function loadCustomer(req) {
   const t = parseCookies(req)[CUST_COOKIE];
   req.customer = null;
   if (!t) return null;
-  const row = db.prepare(`SELECT c.id, c.name, c.email, c.phone, c.created_at, c.email_verified, c.password_hash, s.expires_at FROM customer_sessions s
+  const row = db.prepare(`SELECT c.id, c.name, c.email, c.phone, c.created_at, c.email_verified, c.password_hash, c.google_sub, s.expires_at FROM customer_sessions s
     JOIN customers c ON c.id = s.customer_id WHERE s.token = ?`).get(t);
-  if (row && row.expires_at > Date.now()) req.customer = { id: row.id, name: row.name, email: row.email, phone: row.phone, created_at: row.created_at, email_verified: !!row.email_verified, has_password: !!row.password_hash, token: t };
+  if (row && row.expires_at > Date.now()) req.customer = { id: row.id, name: row.name, email: row.email, phone: row.phone, created_at: row.created_at, email_verified: !!row.email_verified, has_password: !!row.password_hash, google: !!row.google_sub, token: t };
   return req.customer;
 }
 function requireCustomer({ req }) {

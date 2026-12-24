@@ -17,14 +17,23 @@ const base = () => require('./orders').baseUrl();
 // Har topic: keywords (English + Hinglish + Hindi) aur 3 bhashaon mein jawab.
 const KB = [
   { id: 'delivery', kw: ['deliver', 'delivery', 'how long', 'when will', 'kab milega', 'kab tak', 'kitna time', 'time lagega', 'kitni der', 'jaldi', 'डिलीवरी', 'कब मिलेगा', 'कितना समय'],
+    a_nomail: { en: 'Most orders are delivered within 15 minutes to 6 hours after payment is verified (9 am – 11 pm IST). The details appear on your private order page — keep the link safe.',
+      hg: 'Zyada tar orders payment verify hone ke 15 minute se 6 ghante mein deliver ho jaate hain (subah 9 – raat 11 baje IST). Details aapke private order page par aati hain — link save rakhna.',
+      hi: 'ज़्यादातर ऑर्डर पेमेंट वेरिफ़ाई होने के 15 मिनट से 6 घंटे में डिलीवर हो जाते हैं (सुबह 9 – रात 11 बजे IST)। डिटेल्स आपके निजी ऑर्डर पेज पर आती हैं।' },
     a: { en: 'Most orders are delivered within 15 minutes to 6 hours after payment is verified (9 am – 11 pm IST). The details appear on your private order page, and we email you too.',
       hg: 'Zyada tar orders payment verify hone ke 15 minute se 6 ghante mein deliver ho jaate hain (subah 9 – raat 11 baje IST). Details aapke order page par aati hain, email bhi aata hai.',
       hi: 'ज़्यादातर ऑर्डर पेमेंट वेरिफ़ाई होने के 15 मिनट से 6 घंटे में डिलीवर हो जाते हैं (सुबह 9 – रात 11 बजे IST)। डिटेल्स आपके ऑर्डर पेज पर आती हैं।' } },
   { id: 'payment', kw: ['payment method', 'how to pay', 'pay kaise', 'kaise pay', 'upi', 'gpay', 'google pay', 'phonepe', 'paytm', 'bhim', 'crypto', 'usdt', 'binance', 'bep20', 'trc20', 'card', 'paypal', 'पेमेंट', 'भुगतान'],
+    a_upi: { en: 'You can pay by UPI — GPay, PhonePe, Paytm, BHIM or any UPI app. Place the order, then pay on the next screen with the QR or the app button.',
+      hg: 'Aap UPI se pay kar sakte ho — GPay, PhonePe, Paytm, BHIM ya koi bhi UPI app. Order place karo, agli screen par QR ya app button se pay karo.',
+      hi: 'आप UPI से पे कर सकते हैं — GPay, PhonePe, Paytm, BHIM या कोई भी UPI ऐप। ऑर्डर करें, अगली स्क्रीन पर QR या ऐप बटन से पे करें।' },
     a: { en: 'You can pay by UPI (GPay, PhonePe, Paytm, BHIM — India) or crypto: USDT on BEP20 / TRC20 or Binance Pay (worldwide). Choose the method at checkout; you pay on the next screen.',
       hg: 'Aap UPI se (GPay, PhonePe, Paytm, BHIM — India) ya crypto se pay kar sakte ho: USDT BEP20 / TRC20 ya Binance Pay (duniya mein kahin se). Method checkout par chuno, payment agli screen par.',
       hi: 'आप UPI (GPay, PhonePe, Paytm, BHIM — भारत) या क्रिप्टो से पे कर सकते हैं: USDT BEP20 / TRC20 या Binance Pay। तरीका चेकआउट पर चुनें।' } },
   { id: 'utr', kw: ['utr', 'transaction id', 'txid', 'tx id', 'ref no', 'reference number', 'upi ref', 'hash', 'यूटीआर'],
+    a_upi: { en: 'UTR is the 12-digit "UPI Ref No." — open the payment in GPay / PhonePe / Paytm history to see it.',
+      hg: 'UTR 12 digit ka "UPI Ref No." hota hai — GPay / PhonePe / Paytm ki history mein payment kholo, wahan milega.',
+      hi: 'UTR 12 अंकों का "UPI Ref No." होता है — GPay / PhonePe / Paytm की हिस्ट्री में पेमेंट खोलें।' },
     a: { en: 'UTR is the 12-digit "UPI Ref No." — open the payment in GPay / PhonePe / Paytm history to see it. For crypto, it is the transaction hash in your wallet, or the Order ID in Binance Pay.',
       hg: 'UTR 12 digit ka "UPI Ref No." hota hai — GPay / PhonePe / Paytm ki history mein payment kholo, wahan milega. Crypto mein wallet ka transaction hash, ya Binance Pay ka Order ID.',
       hi: 'UTR 12 अंकों का "UPI Ref No." होता है — GPay / PhonePe / Paytm की हिस्ट्री में पेमेंट खोलें। क्रिप्टो में वॉलेट का ट्रांज़ैक्शन हैश।' } },
@@ -32,7 +41,7 @@ const KB = [
     a: { en: 'Every plan has a warranty for its full period. If something stops working we replace it; if that is not possible we refund the unused amount. No delivery within 24 hours of payment = full refund.',
       hg: 'Har plan par poore period tak warranty hai. Kuch band ho to replacement milega; na ho sake to bacha hua amount refund. Payment ke 24 ghante mein delivery na ho to poora refund.',
       hi: 'हर प्लान पर पूरी अवधि की वारंटी है। कुछ बंद हो तो रिप्लेसमेंट; न हो सके तो बचा हुआ रिफ़ंड। 24 घंटे में डिलीवरी न हो तो पूरा रिफ़ंड।' },
-    links: [['Refund policy', '/policies#refund']] },
+    links: [['Refund policy', '/refund']] },
   { id: 'track', kw: ['track', 'status', 'my order', 'order kahan', 'order kab', 'where is my order', 'order status', 'mera order', 'ट्रैक', 'मेरा ऑर्डर'],
     a: { en: 'Send me your order ID (it starts with GIS-) and I will check it. You can also open Track order with your order ID and email.',
       hg: 'Apna order ID bhejo (GIS- se shuru hota hai), main check kar deta hoon. Ya Track order page par order ID aur email daalo.',
@@ -43,15 +52,18 @@ const KB = [
       hg: 'Bina account ke bhi order kar sakte ho. Account (password ya email OTP) se saare orders, expiry aur renewal ek dashboard mein. Password bhool gaye? Login page par "Forgot password?" dabao.',
       hi: 'बिना अकाउंट भी ऑर्डर कर सकते हैं। अकाउंट से सारे ऑर्डर, एक्सपायरी और रिन्यूअल एक डैशबोर्ड में। पासवर्ड भूल गए? लॉगिन पेज पर "Forgot password?" दबाएँ।' },
     links: [['My account', '/account']] },
-  { id: 'trust', kw: ['safe', 'legit', 'genuine', 'real', 'fraud', 'scam', 'trust', 'fake', 'original', 'bharosa', 'sahi hai', 'असली', 'भरोसा', 'सुरक्षित'],
-    a: { en: 'Every order comes with a warranty and a private order page, and payments are verified before delivery. If anything goes wrong, a real person on our team helps you on WhatsApp or right here in chat.',
-      hg: 'Har order ke saath warranty aur private order page milta hai, payment verify hone ke baad hi delivery. Kuch gadbad ho to hamari team ka asli insaan WhatsApp ya yahin chat par madad karta hai.',
-      hi: 'हर ऑर्डर के साथ वारंटी और निजी ऑर्डर पेज मिलता है। कुछ गड़बड़ हो तो हमारी टीम का असली इंसान WhatsApp या यहीं चैट पर मदद करता है।' } },
+  { id: 'trust', kw: ['official', 'safe', 'legit', 'genuine', 'real', 'fraud', 'scam', 'trust', 'fake', 'original', 'bharosa', 'sahi hai', 'असली', 'भरोसा', 'सुरक्षित'],
+    a: { en: 'We sell only through official offers — company coupons, promos and special prices — never “unlimited” tricks or hacks. Every order comes with a warranty and a private order page, and payments are verified before delivery. If anything goes wrong, a real person on our team helps you on WhatsApp or right here in chat.',
+      hg: 'Hum sirf official offers se dete hain — company ke coupons, promos aur special prices — koi “unlimited” jugaad ya hack nahi. Har order ke saath warranty aur private order page milta hai, payment verify hone ke baad hi delivery. Kuch gadbad ho to hamari team ka asli insaan WhatsApp ya yahin chat par madad karta hai.',
+      hi: 'हम सिर्फ़ ऑफ़िशियल ऑफ़र से देते हैं — कंपनी के कूपन, प्रोमो और स्पेशल प्राइस — कोई “अनलिमिटेड” जुगाड़ या हैक नहीं। हर ऑर्डर के साथ वारंटी और निजी ऑर्डर पेज मिलता है। कुछ गड़बड़ हो तो हमारी टीम का असली इंसान WhatsApp या यहीं चैट पर मदद करता है।' } },
   { id: 'coupon', kw: ['coupon', 'discount', 'offer', 'promo', 'code', 'sale', 'cheaper', 'refer', 'referral', 'कूपन', 'छूट', 'ऑफ़र'],
     a: { en: 'Subscribe to our newsletter for a first-order discount code, and share your referral link (Account → Refer & earn): your friend gets a discount and you earn a reward code. Enter codes in the cart.',
       hg: 'Newsletter subscribe karo to pehle order ka discount code milta hai. Account → Refer & earn se link bhejo: dost ko discount, aapko reward code. Code cart mein lagao.',
       hi: 'न्यूज़लेटर सब्सक्राइब करें तो पहले ऑर्डर का डिस्काउंट कोड मिलता है। Account → Refer & earn से लिंक भेजें: दोस्त को छूट, आपको रिवॉर्ड कोड।' } },
   { id: 'howto', kw: ['how to buy', 'how to order', 'how do i order', 'order kaise', 'kaise kharide', 'kaise order', 'kharidna', 'buy', 'purchase', 'ऑर्डर कैसे', 'कैसे खरीदें'],
+    a_upi: { en: '1) Pick a product and plan and tap Buy now. 2) Enter your email and WhatsApp number and place the order. 3) Pay by UPI — details appear on your order page once payment is verified.',
+      hg: '1) Product aur plan chuno, Buy now dabao. 2) Email aur WhatsApp number daalo, order place karo. 3) UPI se pay karo — verify hote hi details order page par.',
+      hi: '1) प्रोडक्ट और प्लान चुनें, Buy now दबाएँ। 2) ईमेल और WhatsApp नंबर डालें, ऑर्डर करें। 3) UPI से पे करें — डिटेल्स ऑर्डर पेज पर।' },
     a: { en: '1) Pick a product and plan and tap Buy now. 2) Enter your email and WhatsApp number, choose UPI or crypto, and place the order. 3) Pay — details appear on your order page once payment is verified.',
       hg: '1) Product aur plan chuno, Buy now dabao. 2) Email aur WhatsApp number daalo, UPI ya crypto chuno, order place karo. 3) Pay karo — verify hote hi details order page par.',
       hi: '1) प्रोडक्ट और प्लान चुनें, Buy now दबाएँ। 2) ईमेल और WhatsApp नंबर डालें, UPI या क्रिप्टो चुनें। 3) पे करें — डिटेल्स ऑर्डर पेज पर।' } },
@@ -113,7 +125,10 @@ function botReply(text, chat) {
   // Topics — sabse zyada keyword match
   let best = null, score = 0;
   for (const k of KB) { const sc = k.kw.filter(w => has(n, w)).length; if (sc > score) { best = k; score = sc; } }
-  if (best) return { text: best.a[l], links: best.links, chips: [...chips.filter(c => !best.a[l].includes(c.q)).slice(0, 3), human] };
+  if (best) {
+    const a = best.a_upi && !require('./paygate').ready() ? best.a_upi : best.a_nomail && !config.mailReady() ? best.a_nomail : best.a;
+    return { text: a[l], links: best.links, chips: [...chips.filter(c => !a[l].includes(c.q)).slice(0, 3), human] };
+  }
   if (HELLO_KW.some(k => has(n, k))) return { text: T.hello[l], chips: [...chips, human] };
   return { text: T.unknown[l], chips: [...chips, human] };
 }
@@ -230,7 +245,8 @@ async function human({ token, name, email, lang, page, after }, customer, viaTex
   c = byToken(c.token);
   if (!ready()) {
     const s = getSettings();
-    addMsg(c.id, 'bot', T.offline[l], { links: [...(s.whatsapp ? [{ label: 'WhatsApp', url: `https://wa.me/${s.whatsapp}` }] : []), ...(s.support_email ? [{ label: s.support_email, url: `mailto:${s.support_email}` }] : [])] });
+    const mail = require('./mailbox').supportEmail();
+    addMsg(c.id, 'bot', T.offline[l], { links: [...(s.whatsapp ? [{ label: 'WhatsApp', url: `https://wa.me/${s.whatsapp}` }] : []), ...(mail ? [{ label: mail, url: `mailto:${mail}` }] : [])] });
     return { token: c.token, chat: pub(c), messages: messages(c.id, after) };
   }
   if (c.status !== 'human') {

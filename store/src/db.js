@@ -133,6 +133,26 @@ CREATE TABLE IF NOT EXISTS sessions (
 );
 `);
 
+db.exec(`
+CREATE TABLE IF NOT EXISTS contact_messages (           -- website ke contact form ke messages
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ticket TEXT NOT NULL UNIQUE,                          -- customer ko dikhta hai, jaise M-7KQ2P
+  name TEXT NOT NULL,
+  email TEXT NOT NULL DEFAULT '',
+  phone TEXT NOT NULL DEFAULT '',
+  order_code TEXT NOT NULL DEFAULT '',
+  topic TEXT NOT NULL DEFAULT 'other',
+  message TEXT NOT NULL,
+  lang TEXT NOT NULL DEFAULT '',
+  customer_id INTEGER,
+  status TEXT NOT NULL DEFAULT 'new',                   -- new | replied | closed
+  admin_note TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_contact_status ON contact_messages(status, id);
+`);
+
 // ---- Purane database mein naye columns jodna (safe migration) ----
 function addColumn(table, column, def) {
   const cols = db.prepare(`PRAGMA table_info(${table})`).all().map(c => c.name);
@@ -151,6 +171,10 @@ addColumn('coupons', 'first_order', 'INTEGER NOT NULL DEFAULT 0'); // sirf pehle
 addColumn('coupons', 'note', "TEXT NOT NULL DEFAULT ''");
 addColumn('coupons', 'show_offer', 'INTEGER NOT NULL DEFAULT 0'); // cart / checkout par sabko offer dikhao
 addColumn('coupons', 'per_user', 'INTEGER NOT NULL DEFAULT 0');   // ek email kitni baar (0 = unlimited)
+addColumn('coupons', 'show_sale', 'INTEGER NOT NULL DEFAULT 0');  // home page par 3D sale countdown (expiry tak)
+addColumn('coupons', 'sale_title', "TEXT NOT NULL DEFAULT ''");   // jaise 'New Year Sale'
+addColumn('customers', 'google_sub', "TEXT NOT NULL DEFAULT ''");  // "Continue with Google" wala Google account ID
+db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_customers_google ON customers(google_sub) WHERE google_sub != ''");
 addColumn('plans', 'api_action_id', 'INTEGER');                      // delivery = 'api' → is action se supplier se mangwao
 addColumn('plans', 'api_ref', "TEXT NOT NULL DEFAULT ''");          // supplier ka product / SKU id
 addColumn('plans', 'api_stock', 'INTEGER');                         // supplier ka stock (NULL = unlimited)
@@ -350,6 +374,12 @@ const DEFAULT_SETTINGS = {
   upi_qr: '',
   whatsapp: '919250555035',
   support_email: 'support@getitsasta.com',
+  business_name: '',      // legal naam (Contact/About page par tabhi dikhega jab bhara ho)
+  business_address: '',
+  grievance_officer: '',
+  gstin: '',
+  google_client_id: '',   // Google Cloud Console → OAuth Client ID (Web); bhare to account page par "Continue with Google"
+  mail_contact: '1',      // contact form ka naya message ADMIN_EMAIL par bhejo (email set ho tab)
   pay_upi: '1',          // BharatPe / UPI QR + UTR on/off
   pay_crypto: '1',       // Get It Sasta Pay (alag app) se crypto on/off
   usdt_inr_rate: '90',   // 1 USDT = kitne ₹ — jis plan ka USDT price khaali hai uske liye

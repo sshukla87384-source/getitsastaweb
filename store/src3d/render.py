@@ -50,7 +50,8 @@ def main():
             page.evaluate('window.studioReady')
             for name in names:
                 if name == 'og':
-                    data = page.evaluate('window.renderOg(2400, 1260)')
+                    logo = (HERE.parent / 'public' / 'favicon.svg').read_text(encoding='utf-8')
+                    data = page.evaluate('s => window.renderOg(2400, 1260, s)', logo)
                     img = decode(data).convert('RGB').resize((1200, 630), Image.LANCZOS)
                     img.save(OUT / 'og.jpg', quality=86, optimize=True)
                     print('og.jpg', (OUT / 'og.jpg').stat().st_size // 1024, 'KB')

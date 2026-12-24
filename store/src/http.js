@@ -95,7 +95,7 @@ function serveStatic(root, { maxAge = 0, memCache = true, immutable = false } = 
     return v;
   };
   const stamp = buf => Buffer.from(buf.toString('utf8').replace(/((?:href|src)=")(\/assets\/[^"?#]+\.(?:css|js))(")/g, (m, a, p, b) => { const v = ver(p); return v ? `${a}${p}?v=${v}${b}` : m; }));
-  return (req, res, pathname) => {
+  const serve = (req, res, pathname, status = 200) => {
     let rel = decodeURIComponent(pathname);
     if (rel.endsWith('/')) rel += 'index.html';
     let file = path.normalize(path.join(root, rel));
@@ -123,11 +123,14 @@ function serveStatic(root, { maxAge = 0, memCache = true, immutable = false } = 
       ETag: entry.etag, Vary: 'Accept-Encoding',
     };
     if (enc) headers['Content-Encoding'] = enc;
-    if (req.headers['if-none-match'] === entry.etag) { res.writeHead(304, headers); res.end(); return true; }
-    res.writeHead(200, headers);
+    if (status === 200 && req.headers['if-none-match'] === entry.etag) { res.writeHead(304, headers); res.end(); return true; }
+    res.writeHead(status, headers);
     res.end(req.method === 'HEAD' ? undefined : entry.data);
     return true;
   };
+  // HTML file (asset versions + apne fonts ke saath) — SEO meta jodne ke liye
+  serve.html = rel => require('./lib/fonts').rewrite(stamp(fs.readFileSync(path.join(root, rel))).toString('utf8'));
+  return serve;
 }
 
 module.exports = { HttpError, createRouter, readBody, send, parseCookies, rateLimit, serveStatic };

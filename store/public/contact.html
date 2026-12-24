@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Contact us — WhatsApp, live chat or message | Get It Sasta</title>
+<meta name="description" content="Order, payment, refund ya delivery ka sawaal? WhatsApp, live chat ya contact form se Get It Sasta team tak pahuncho.">
+<link rel="canonical" href="https://getitsasta.com/contact">
+<meta name="theme-color" content="#1B1240">
+<meta property="og:title" content="Contact Get It Sasta">
+<meta property="og:description" content="Order, payment, refund or delivery help on WhatsApp, live chat or our contact form.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://getitsasta.com/contact">
+<meta property="og:image" content="https://getitsasta.com/assets/art/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.svg?v=3d" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;700;800&family=Hind:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="/assets/brand.css">
+</head>
+<body>
+<header class="bar"><div class="wrap">
+  <a class="logo" href="/" aria-label="Get It Sasta home"><img src="/favicon.svg?v=3d" alt="" width="34" height="34"><span class="word">get it <b>sasta</b></span></a>
+  <nav aria-label="Main"><a href="/#shop" data-i18n="nav_products">Products</a><a href="/track" data-i18n="nav_track">Track order</a></nav>
+  <div class="bar-actions">
+    <a class="acct-btn" id="acctLink" href="/account" aria-label="Login or account"><span>Login</span></a>
+    <button class="cart-btn" id="openCart" aria-label="Open cart" data-i18n-aria="open_cart"><span data-i18n="cart">Cart</span><span class="n cart-count">0</span></button>
+  </div>
+</div></header>
+<main class="contact">
+  <section class="contact-hero"><div class="wrap">
+    <p class="kicker" data-i18n="cf_kicker">Contact us</p>
+    <h1 data-i18n="cf_title">Send us a message</h1>
+    <p class="lead" data-i18n="cf_p">We reply on WhatsApp or email. Watch your letter fill up as you type.</p>
+  </div></section>
+  <div class="wrap contact-grid">
+    <div class="mail-side">
+      <div class="mail3d" id="mail3d" aria-hidden="true"><img src="/assets/art/chat.webp" alt="" width="720" height="540"></div>
+      <ul class="quick">
+        <li><a class="quick-card wa" data-wa href="https://wa.me/919250555035" target="_blank" rel="noopener"><b>WhatsApp</b><span data-wa-num>+91 92505 55035</span></a></li>
+        <li><button type="button" class="quick-card" id="openChat"><b>Live chat</b><span>Reply on this page</span></button></li>
+        <li><a class="quick-card" href="/track"><b>Track order</b><span>Status &amp; delivery details</span></a></li>
+        <li data-support-box hidden><a class="quick-card" data-support-email href="/contact">Email</a></li>
+      </ul>
+    </div>
+    <div class="form-side">
+      <form id="contactForm" class="c3d" novalidate>
+        <fieldset class="c3d-topics"><legend data-i18n="cf_topic">What is it about?</legend>
+          <label class="key"><input type="radio" name="topic" value="order" data-label="Order" checked><span data-i18n="cf_t_order">Order</span></label>
+          <label class="key"><input type="radio" name="topic" value="payment" data-label="Payment"><span data-i18n="cf_t_payment">Payment</span></label>
+          <label class="key"><input type="radio" name="topic" value="refund" data-label="Refund"><span data-i18n="cf_t_refund">Refund</span></label>
+          <label class="key"><input type="radio" name="topic" value="delivery" data-label="Delivery"><span data-i18n="cf_t_delivery">Delivery</span></label>
+          <label class="key"><input type="radio" name="topic" value="product" data-label="Product"><span data-i18n="cf_t_product">Product</span></label>
+          <label class="key"><input type="radio" name="topic" value="other" data-label="Other"><span data-i18n="cf_t_other">Other</span></label>
+        </fieldset>
+        <label class="field"><span data-i18n="cf_name">Your name</span><input name="name" autocomplete="name" maxlength="80" required></label>
+        <div class="c3d-row">
+          <label class="field"><span data-i18n="cf_phone">Mobile (WhatsApp)</span><input name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20"></label>
+          <label class="field"><span data-i18n="cf_email">Email</span><input name="email" type="email" autocomplete="email" maxlength="120"></label>
+        </div>
+        <p class="hint" data-i18n="cf_reach">Add a mobile number or an email so we can reply.</p>
+        <label class="field"><span data-i18n="cf_order">Order ID (optional)</span><input name="order_code" maxlength="20" autocomplete="off" autocapitalize="characters" placeholder="GIS-XXXXXX"></label>
+        <label class="field"><span data-i18n="cf_msg">Message</span><textarea name="message" rows="5" maxlength="2000" required data-i18n-ph="cf_msg_ph" placeholder="Tell us what happened…"></textarea></label>
+        <input class="hp" name="hp_field" tabindex="-1" autocomplete="off" aria-hidden="true">
+        <p class="err" id="cfErr" role="alert" hidden></p>
+        <button class="btn btn-primary btn-lg c3d-send" type="submit" id="cfSend"><span data-i18n="cf_send">Send message</span></button>
+      </form>
+      <div class="c3d-done" id="cfDone" hidden></div>
+    </div>
+  </div>
+  <div class="wrap contact-info">
+    <section class="panel prose" id="business">
+      <h2>Business details</h2>
+      <p><strong data-biz="business_name">Get It Sasta</strong><br><span data-biz="business_address"></span></p>
+      <p data-biz-row="gstin" hidden>GSTIN: <span class="mono" data-biz="gstin"></span></p>
+      <p>Website: <a href="https://getitsasta.com/">getitsasta.com</a><br>WhatsApp: <a data-wa href="https://wa.me/919250555035"><span data-wa-num>+91 92505 55035</span></a></p>
+    </section>
+    <section class="panel prose" id="grievance">
+      <h2>Grievance Officer</h2>
+      <p data-biz-row="grievance_officer" hidden>Name: <strong data-biz="grievance_officer"></strong></p>
+      <p>If something went wrong and support could not fix it, send a message with the topic <b>Refund</b> or <b>Other</b> and write “Grievance” with your order ID.</p>
+      <p>We acknowledge every complaint within <b>48 hours</b> and work to resolve it within <b>one month</b>.</p>
+    </section>
+  </div>
+</main>
+<footer class="site"><div class="wrap">
+  <a class="logo" href="/"><img src="/favicon.svg?v=3d" alt="" width="28" height="28"><span class="word">get it <b>sasta</b></span></a>
+  <nav aria-label="Footer"><a href="/about" data-i18n="foot_about">About</a><a href="/contact" data-i18n="foot_contact">Contact</a><a href="/faq" data-i18n="foot_faq">FAQ</a><a href="/delivery" data-i18n="foot_delivery">Delivery</a><a href="/refund" data-i18n="foot_refund">Refund policy</a><a href="/terms" data-i18n="foot_terms">Terms</a><a href="/privacy" data-i18n="foot_privacy">Privacy</a><a href="/disclaimer" data-i18n="foot_disclaimer">Disclaimer</a><a href="/account" data-i18n="my_account">My account</a><a href="/track" data-i18n="nav_track">Track order</a></nav>
+  <p class="foot-official"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5c0 4.5 3 8.3 7 10 4-1.7 7-5.5 7-10V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></svg><span data-i18n="foot_official">Only official offers — company coupons, promos &amp; special prices. No “unlimited” tricks.</span></p>
+  <span class="foot-copy">© <span data-year></span> getitsasta.com • <a data-wa href="https://wa.me/919250555035" target="_blank" rel="noopener">WhatsApp</a><span data-support-box hidden> • <a data-support-email href="/contact"></a></span></span>
+</div></footer>
+<script src="/assets/common.js"></script>
+<script src="/assets/locale.js"></script>
+<script src="/assets/cart.js"></script>
+<script src="/assets/contact.js"></script>
+<script src="/assets/fx.js"></script>
+<script type="module" src="/assets/hero3d.js"></script>
+<script src="/assets/chat.js"></script>
+</body>
+</html>

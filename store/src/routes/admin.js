@@ -3,7 +3,8 @@ const config = require('../config');
 const { db, plain, getSettings, listProducts } = require('../db');
 const { rateLimit } = require('../http');
 const { hashPassword, verifyPassword } = require('../password');
-const { str, int, fail, isEmail } = require('../lib/util');
+const { str, int, fail, isEmail, sqlNow } = require('../lib/util');
+const contact = require('../lib/contact');
 const { startAdminSession, endAdminSession, requireAdmin, jsonOnly } = require('../lib/auth');
 const { saveImage, deleteImage } = require('../lib/images');
 const { sendMail, layout } = require('../lib/mailer');
@@ -57,6 +58,11 @@ module.exports = api => {
     return { ok: true };
   });
 
+  // ---------- Contact messages ----------
+  api.get('/api/admin/messages', requireAdmin, ({ query }) => contact.list({ status: query.get('status') || '', q: query.get('q') || '' }));
+  api.patch('/api/admin/messages/:id', requireAdmin, ({ params, body }) => contact.update(params.id, body));
+  api.delete('/api/admin/messages/:id', requireAdmin, ({ params }) => contact.remove(params.id));
+
   // ---------- Dashboard ----------
   api.get('/api/admin/stats', requireAdmin, () => {
     const one = sql => db.prepare(sql).get().v;
@@ -74,6 +80,7 @@ module.exports = api => {
       today_revenue: one(`SELECT COALESCE(SUM(total),0) v FROM orders WHERE status IN ('paid','delivered') AND date(paid_at,${IST}) = date('now',${IST})`),
       month_revenue: one(`SELECT COALESCE(SUM(total),0) v FROM orders WHERE status IN ('paid','delivered') AND strftime('%Y-%m',paid_at,${IST}) = strftime('%Y-%m','now',${IST})`),
       to_verify: one("SELECT COUNT(*) v FROM orders WHERE status = 'verifying'"),
+      new_messages: contact.unread(),
       to_deliver: one("SELECT COUNT(*) v FROM orders WHERE status = 'paid'"),
       awaiting: one("SELECT COUNT(*) v FROM orders WHERE status = 'awaiting_payment'"),
       delivered_total: one("SELECT COUNT(*) v FROM orders WHERE status = 'delivered'"),
@@ -221,13 +228,18 @@ module.exports = api => {
   // ---------- Coupons ----------
   api.get('/api/admin/coupons', requireAdmin, () => db.prepare('SELECT * FROM coupons ORDER BY id DESC').all().map(r => ({ ...r, active: !!r.active, show_offer: !!r.show_offer, first_order: !!r.first_order })));
   function saveCoupon(body, id) {
+    // expiry IST mein: date + time (time khaali ho to raat 11:59)
+    const day = str(body.expires_at), hm = /^([01]\d|2[0-3]):[0-5]\d$/.test(str(body.expires_time)) ? str(body.expires_time) : '23:59';
+    const until = /^\d{4}-\d{2}-\d{2}$/.test(day) ? new Date(`${day}T${hm}:59+05:30`) : null;
     const c = {
       code: str(body.code, 30).toUpperCase().replace(/[^A-Z0-9_-]/g, ''), kind: body.kind === 'flat' ? 'flat' : 'percent',
       value: int(body.value), min_total: Math.max(0, int(body.min_total) || 0), max_discount: Math.max(0, int(body.max_discount) || 0),
       max_uses: Math.max(0, int(body.max_uses) || 0), active: body.active === false ? 0 : 1,
-      expires_at: /^\d{4}-\d{2}-\d{2}$/.test(str(body.expires_at)) ? `${body.expires_at} 18:29:59` : null,   // IST raat 11:59
+      expires_at: until && !isNaN(until) ? until.toISOString().slice(0, 19).replace('T', ' ') : null,
       show_offer: body.show_offer ? 1 : 0, first_order: body.first_order ? 1 : 0, per_user: Math.max(0, int(body.per_user) || 0),
+      show_sale: body.show_sale ? 1 : 0, sale_title: str(body.sale_title, 40),
     };
+    if (c.show_sale && !(c.expires_at && c.expires_at > sqlNow())) fail(400, 'Sale counter ke liye aage ki expiry date (aur time) zaroori hai — countdown usi par chalta hai.');
     if (c.code.length < 3) fail(400, 'Coupon code kam se kam 3 letters ka ho (A-Z, 0-9).');
     if (!(c.value > 0) || (c.kind === 'percent' && c.value > 90)) fail(400, c.kind === 'percent' ? 'Discount 1% se 90% ke beech rakho.' : 'Discount amount 0 se zyada ho.');
     try {
@@ -242,11 +254,11 @@ module.exports = api => {
   api.delete('/api/admin/coupons/:id', requireAdmin, ({ params }) => { db.prepare('DELETE FROM coupons WHERE id = ?').run(int(params.id)); return { ok: true }; });
 
   // ---------- Settings ----------
-  const KEYS = ['store_name', 'tagline', 'announcement', 'upi_id', 'upi_name', 'upi_label', 'whatsapp', 'support_email', 'upi_qr', 'pay_upi', 'pay_crypto', 'otp_login', 'usdt_inr_rate', 'bharatpe_auto', 'currencies_on', 'default_lang',
+  const KEYS = ['store_name', 'tagline', 'announcement', 'upi_id', 'upi_name', 'upi_label', 'whatsapp', 'support_email', 'business_name', 'business_address', 'grievance_officer', 'gstin', 'google_client_id', 'upi_qr', 'pay_upi', 'pay_crypto', 'otp_login', 'usdt_inr_rate', 'bharatpe_auto', 'currencies_on', 'default_lang',
     'newsletter_on', 'newsletter_pct', 'newsletter_max_off', 'newsletter_delay', 'newsletter_days', 'mail_year_cap', 'mail_reserve',
-    'mail_otp', 'mail_admin_otp', 'mail_order_placed', 'mail_order_paid', 'mail_order_delivered', 'mail_welcome', 'mail_campaign', 'mail_referral',
+    'mail_otp', 'mail_admin_otp', 'mail_order_placed', 'mail_order_paid', 'mail_order_delivered', 'mail_welcome', 'mail_campaign', 'mail_referral', 'mail_contact',
     'ref_on', 'ref_friend_pct', 'ref_reward_pct', 'ref_reward_max', 'ref_days'];
-  const BOOL = new Set(['pay_upi', 'pay_crypto', 'otp_login', 'bharatpe_auto', 'newsletter_on', 'mail_otp', 'mail_admin_otp', 'mail_order_placed', 'mail_order_paid', 'mail_order_delivered', 'mail_welcome', 'mail_campaign', 'mail_referral', 'ref_on']);
+  const BOOL = new Set(['pay_upi', 'pay_crypto', 'otp_login', 'bharatpe_auto', 'newsletter_on', 'mail_otp', 'mail_admin_otp', 'mail_order_placed', 'mail_order_paid', 'mail_order_delivered', 'mail_welcome', 'mail_campaign', 'mail_referral', 'mail_contact', 'ref_on']);
   const NUMS = { newsletter_pct: [1, 90], newsletter_max_off: [0, 100000], newsletter_delay: [3, 600], newsletter_days: [1, 365], mail_year_cap: [100, 10000000], mail_reserve: [0, 1000000], ref_friend_pct: [1, 90], ref_reward_pct: [1, 90], ref_reward_max: [0, 100000], ref_days: [1, 365] };
   const view = () => ({ ...getSettings(), bharatpe_session: undefined, crypto_ready: pay.ready(), crypto_configured: pay.configured(), pay_url: config.PAY_URL, pay_webhook: !!config.PAY_WEBHOOK_SECRET, mail_ready: config.mailReady(), data_dir: config.DATA_DIR });
   api.get('/api/admin/settings', requireAdmin, view);
@@ -254,6 +266,7 @@ module.exports = api => {
     if (body.upi_id !== undefined && body.upi_id !== '' && !/^[\w.\-]{2,}@[a-zA-Z]{2,}$/.test(str(body.upi_id))) fail(400, 'UPI ID sahi format mein nahi hai (jaise name@okaxis).');
     if (body.whatsapp !== undefined && !/^\d{10,13}$/.test(str(body.whatsapp))) fail(400, 'WhatsApp number country code ke saath sirf digits mein likho (jaise 919876543210).');
     if (body.support_email !== undefined && body.support_email !== '' && !isEmail(str(body.support_email))) fail(400, 'Support email sahi nahi hai.');
+    if (body.google_client_id !== undefined && body.google_client_id !== '' && !/^[\w-]+\.apps\.googleusercontent\.com$/.test(str(body.google_client_id, 200))) fail(400, 'Google Client ID aisi dikhti hai: 1234-abc.apps.googleusercontent.com (Client secret nahi).');
     if (body.upi_qr !== undefined && body.upi_qr !== '' && !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(body.upi_qr)) fail(400, 'QR image PNG, JPG ya WEBP honi chahiye.');
     for (const [k, [lo, hi]] of Object.entries(NUMS)) if (body[k] !== undefined && !(Number(body[k]) >= lo && Number(body[k]) <= hi)) fail(400, `${k} ${lo} se ${hi} ke beech hona chahiye.`);
     if (body.currencies_on !== undefined) body.currencies_on = String(body.currencies_on).split(',').map(x => x.trim().toUpperCase()).filter(c => require('../lib/fx').CURRENCIES[c]).join(',');

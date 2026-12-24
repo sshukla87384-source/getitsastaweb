@@ -8,7 +8,8 @@ if (major < 22 || (major === 22 && minor < 13)) {
 const http = require('http');
 const path = require('path');
 const config = require('./config');
-const { db } = require('./db');
+const { db, getSettings } = require('./db');
+const seo = require('./lib/seo');
 const { hashPassword } = require('./password');
 const { HttpError, createRouter, readBody, send, rateLimit, serveStatic } = require('./http');
 
@@ -54,10 +55,17 @@ const SECURITY_HEADERS = {
   ...(config.IS_PROD ? { 'Strict-Transport-Security': 'max-age=31536000; includeSubDomains' } : {}),
 };
 
+// "Continue with Google" wale pages: Google ke sign-in button ko sirf yahin ijazat (jab Client ID set ho)
+const GSI_PAGE = /^\/account(\.html)?\/?$/;
+const GSI_CSP = SECURITY_HEADERS['Content-Security-Policy']
+  .replace("script-src 'self'", "script-src 'self' https://accounts.google.com/gsi/client")
+  .replace("style-src 'self'", "style-src 'self' https://accounts.google.com/gsi/style")
+  .replace("connect-src 'self'", "connect-src 'self' https://accounts.google.com/gsi/")
+  .replace("frame-src 'none'", 'frame-src https://accounts.google.com/gsi/');
+
 // Clean URLs → HTML pages
 const PAGES = [
   [/^\/order\/[A-Za-z0-9-]+\/?$/, '/order.html'],
-  [/^\/p\/\d+(-[\w-]*)?\/?$/, '/product.html'],
   [/^\/account\/?$/, '/account.html'],
   [/^\/account\/reset\/?$/, '/reset.html'],
   [/^\/unsubscribe\/?$/, '/unsubscribe.html'],
@@ -69,6 +77,7 @@ const server = http.createServer(async (req, res) => {
   let url;
   try { url = new URL(req.url, 'http://local'); } catch { res.statusCode = 400; return res.end('Bad request'); }
   req.ip = (config.TRUST_PROXY && String(req.headers['x-forwarded-for'] || '').split(',').pop().trim()) || req.socket.remoteAddress;
+  if (GSI_PAGE.test(url.pathname) && getSettings().google_client_id) res.setHeader('Content-Security-Policy', GSI_CSP);
 
   try {
     if (url.pathname.startsWith('/api/v1') && req.method === 'OPTIONS') { res.writeHead(204, require('./routes/v1').CORS); return res.end(); }
@@ -97,11 +106,19 @@ const server = http.createServer(async (req, res) => {
       if (/^[\w.-]+\.(png|jpg|webp|gif)$/.test(name) && uploads(req, res, '/' + name)) return;
       res.statusCode = 404; return res.end('Not found');
     }
+    if (url.pathname === '/admin') { res.writeHead(308, { Location: '/admin/' }); return res.end(); }
+    if (url.pathname === '/robots.txt') return seo.sendText(req, res, 'text/plain; charset=utf-8', seo.robots());
+    if (url.pathname === '/sitemap.xml') return seo.sendText(req, res, 'application/xml; charset=utf-8', seo.sitemap());
+    const pm = url.pathname.match(/^\/p\/(\d+)(-[\w-]*)?\/?$/);
+    if (pm) {
+      const html = seo.productHtml(statics.html('product.html'), Number(pm[1]));
+      return html ? seo.sendText(req, res, 'text/html; charset=utf-8', html) : statics(req, res, '/404.html', 404);
+    }
     for (const [re, page] of PAGES) if (re.test(url.pathname)) return statics(req, res, page);
     if (url.pathname === '/healthz') { res.writeHead(200, { 'Content-Type': 'text/plain' }); return res.end('ok'); }
     if (statics(req, res, url.pathname)) return;
-    res.statusCode = 404;
-    statics(req, res, '/404.html') || res.end('Not found');
+    if (statics(req, res, '/404.html', 404)) return;
+    res.statusCode = 404; res.end('Not found');
   } catch (e) {
     if (e instanceof HttpError) return send(req, res, e.status, { error: require('./lib/errtext').forReq(req, e.message) }, url.pathname.startsWith('/api/v1') ? require('./routes/v1').CORS : {});
     console.error(`[error] ${req.method} ${url.pathname}`, e);
@@ -127,6 +144,7 @@ require('./lib/outhooks').start();
 require('./lib/fulfil').start();
 require('./lib/importer').start();
 require('./lib/fonts').start();
+require('./lib/mailbox').start();
 
 // Roz ek backup apne aap. Hostinger idle app ko band kar deta hai, isliye start par bhi check.
 function dailyBackup() {

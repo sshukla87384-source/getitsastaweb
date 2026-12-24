@@ -3,7 +3,9 @@
 /* global GIS */
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { priceTag, tagFace, coin, sparkle, headphones, clapperSmall, paletteSmall, C, FONT_D, FONT_B } from './models.js';
+import { priceTag, tagFace, coin, sparkle, headphones, clapperSmall, paletteSmall, canvasTex, C, FONT_D, FONT_B } from './models.js';
+import { initViewer } from './viewer.js';
+import { initMail } from './mail.js';
 
 const PPU = 100;                       // 1 world unit = 100 CSS px (z = 0 par)
 const FOV = 30;
@@ -81,6 +83,15 @@ async function init() {
   [[.025, .02, -5, .34], [.47, .05, -6, .36], [.455, .93, -4, .26], [.965, .14, -5, .4], [.36, .015, -3, .26], [.55, .52, -7, .34], [.93, .9, -6, .34], [.22, .02, -8, .4]]
     .forEach(([fx, fy, z, r], i) => (innerWidth > 860 || fy > .1) && float(coin(r, i % 3 === 2 ? '$' : '₹'), { frac: [fx, fy], z, spin: [.18, .4 + (i % 4) * .15, .08], rot: [i, i * 2, i * .5], bob: .2, speed: .55, far: true }));
 
+  // ---------- gehrai wale chamakte kan (depth particles) ----------
+  const dotTex = canvasTex(64, 64, g => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.35, 'rgba(214,204,255,.75)'); r.addColorStop(1, 'rgba(214,204,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); });
+  const COUNT = innerWidth <= 860 ? 90 : 210, dots = new Float32Array(COUNT * 3);
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < COUNT; i++) dots.set([rnd() * 2 - 1, rnd() * 2 - 1, rnd() * 2 - 1], i * 3);
+  const dustGeo = new THREE.BufferGeometry(); dustGeo.setAttribute('position', new THREE.BufferAttribute(dots, 3));
+  const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({ map: dotTex, size: .085, transparent: true, opacity: .75, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+  dust.frustumCulled = false; scene.add(dust);
+
   // ---------- layout: DOM ki jagah ko 3D mein badlo ----------
   let W = 0, H = 0, center = new THREE.Vector3(), scale = 1, camZ = 10;
   function layout() {
@@ -93,6 +104,7 @@ async function init() {
     camera.updateProjectionMatrix();
     center.set((s.left + s.width / 2 - r.left - W / 2) / PPU, -(s.top + s.height / 2 - r.top - H / 2) / PPU, 0);
     scale = clamp(Math.min(s.width / PPU / 5.7, s.height / PPU / 5.15), .5, 1.15);
+    dust.scale.set(W / PPU * .66, H / PPU * .56, 5); dust.position.z = -3;
   }
 
   // ---------- input ----------
@@ -136,6 +148,10 @@ async function init() {
     d.tag.av = clamp(d.vx * .012, -.6, .6);
     if (!cancelled && d.moved < 8 && performance.now() - d.at < 500) location.href = GIS.productUrl(d.tag.p);
   };
+  if (matchMedia('(pointer: coarse)').matches) addEventListener('deviceorientation', e => {
+    if (e.gamma == null || e.beta == null || drag) return;
+    ptr.x = clamp(e.gamma / 22, -1, 1); ptr.y = clamp((e.beta - 45) / 28, -1, 1);
+  }, { passive: true });
   addEventListener('pointerup', e => release(e, false));
   addEventListener('pointercancel', e => release(e, true));
 
@@ -147,6 +163,8 @@ async function init() {
     ptr.sx += (ptr.x - ptr.sx) * Math.min(1, dt * 4); ptr.sy += (ptr.y - ptr.sy) * Math.min(1, dt * 4);
     camera.position.set(ptr.sx * .55, -ptr.sy * .35, camZ);
     camera.lookAt(0, 0, 0);
+    dust.rotation.set(ptr.sy * .05, Math.sin(T * .11) * .12 + ptr.sx * .1, 0);
+    dust.position.y = scrollP * 1.6 + Math.sin(T * .23) * .12;
     cluster.position.set(center.x, center.y - scrollP * .5, 0);
     cluster.scale.setScalar(scale);
     tags.forEach((t, i) => {
@@ -222,7 +240,7 @@ async function init() {
   sync();
 }
 
-const start = () => init().catch(e => { console.warn('[3d]', e); fallback(); });
+const start = () => { init().catch(e => { console.warn('[3d]', e); fallback(); }); initViewer(); initMail(); };
 if (still) start();
 else if ('requestIdleCallback' in window) requestIdleCallback(start, { timeout: 1200 });
 else setTimeout(start, 200);

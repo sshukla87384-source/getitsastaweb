@@ -12,7 +12,7 @@
     <button class="chat-fab" id="chatFab" type="button" aria-label="Chat" aria-expanded="false">${BUBBLE}<span class="chat-badge" id="chatBadge" hidden></span></button>
     <section class="chat-panel" id="chatPanel" role="dialog" aria-modal="false" aria-labelledby="chatTitle" hidden>
       <header class="chat-head">
-        <div class="chat-av"><img src="/favicon.svg" alt=""><i class="on"></i></div>
+        <div class="chat-av"><img src="/favicon.svg?v=3d" alt=""><i class="on"></i></div>
         <div class="chat-hd"><strong id="chatTitle"></strong><small id="chatSub"></small></div>
         <button class="icon-btn" type="button" id="chatClose" aria-label="Close">${icons.x}</button>
       </header>

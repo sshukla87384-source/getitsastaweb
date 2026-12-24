@@ -7,6 +7,7 @@ const orders = require('../lib/orders');
 const pay = require('../lib/paygate');
 const fx = require('../lib/fx');
 const newsletter = require('../lib/newsletter');
+const contact = require('../lib/contact');
 
 const orderLimit = rateLimit({ windowMs: 15 * 60e3, limit: 20, message: 'Bahut zyada orders. 15 minute baad try karo.' });
 const lookupLimit = rateLimit({ windowMs: 60e3, limit: 60 });
@@ -14,6 +15,7 @@ const couponLimit = rateLimit({ windowMs: 60e3, limit: 20, message: 'Bahut zyada
 
 const chatLimit = rateLimit({ windowMs: 60e3, limit: 40, message: 'Bahut zyada requests. Thodi der baad try karo.' });
 const support = require('../lib/support');
+const { supportEmail } = require('../lib/mailbox');
 const imageUrl = name => (name ? `/uploads/${name}` : '');
 
 function publicProduct(p) {
@@ -41,9 +43,21 @@ function paymentOptions(s) {
 function publicOffers() {
   const rate = fx.inrPerUsd();
   const usd = inr => Math.round((inr / rate) * 100) / 100;
-  return db.prepare("SELECT code, kind, value, min_total, max_discount, first_order FROM coupons WHERE active = 1 AND show_offer = 1 AND email = '' AND (expires_at IS NULL OR expires_at >= ?) AND (max_uses = 0 OR used < max_uses) ORDER BY min_total, id LIMIT 6")
+  return db.prepare("SELECT code, kind, value, min_total, max_discount, first_order FROM coupons WHERE active = 1 AND (show_offer = 1 OR show_sale = 1) AND email = '' AND (expires_at IS NULL OR expires_at >= ?) AND (max_uses = 0 OR used < max_uses) ORDER BY min_total, id LIMIT 6")
     .all(sqlNow()).map(plain)
     .map(c => ({ ...c, first_order: !!c.first_order, usd_value: c.kind === 'flat' ? usd(c.value) : 0, usd_min: usd(c.min_total), usd_max: usd(c.max_discount) }));
+}
+
+// Sale counter: admin ne "Sale countdown" tick kiya ho aur expiry aage ho. Countdown asli expiry par hi
+// chalta hai (apne aap reset nahi hota) — jo sabse pehle khatam hone wali sale hai wahi dikhti hai.
+function publicSale() {
+  const c = plain(db.prepare("SELECT code, kind, value, min_total, max_discount, first_order, sale_title, expires_at FROM coupons WHERE active = 1 AND show_sale = 1 AND email = '' AND expires_at IS NOT NULL AND expires_at > ? AND (max_uses = 0 OR used < max_uses) ORDER BY expires_at LIMIT 1").get(sqlNow()));
+  if (!c) return null;
+  const rate = fx.inrPerUsd();
+  const usd = inr => Math.round((inr / rate) * 100) / 100;
+  return { code: c.code, kind: c.kind, value: c.value, min_total: c.min_total, max_discount: c.max_discount, first_order: !!c.first_order,
+    title: c.sale_title, ends_at: Date.parse(c.expires_at.replace(' ', 'T') + 'Z'),
+    usd_value: c.kind === 'flat' ? usd(c.value) : 0, usd_min: usd(c.min_total), usd_max: usd(c.max_discount) };
 }
 
 // Order sirf woh dekh sake jiske paas order ID + email ho, ya jo us account se logged in ho
@@ -71,11 +85,13 @@ module.exports = api => {
     const s = getSettings();
     const c = loadCustomer(req);
     return {
-      settings: { store_name: s.store_name, tagline: s.tagline, whatsapp: s.whatsapp, support_email: s.support_email, announcement: s.announcement },
+      settings: { store_name: s.store_name, tagline: s.tagline, whatsapp: s.whatsapp, support_email: supportEmail(), business_name: s.business_name || '', business_address: s.business_address || '', grievance_officer: s.grievance_officer || '', gstin: s.gstin || '', announcement: s.announcement },
       payments: paymentOptions(s),
       currency: fx.publicInfo(s),
       default_lang: s.default_lang || 'en',
       offers: publicOffers(),
+      sale: publicSale(),
+      now: Date.now(),
       referral: { on: s.ref_on === '1', pct: Number(s.ref_friend_pct) || 10 },
       newsletter: { on: s.newsletter_on === '1', pct: Number(s.newsletter_pct) || 10, delay: Number(s.newsletter_delay) || 25 },
       customer: c ? { name: c.name, email: c.email, phone: c.phone } : null,
@@ -131,7 +147,7 @@ module.exports = api => {
     }
     v.crypto = { usdt: pay.usdt(o.usdt_micro), amount: o.crypto_amount_micro ? pay.usdt(o.crypto_amount_micro) : '', started: !!o.gw_invoice, ref: o.pay_method === 'crypto' ? o.gw_ref || '' : '' };
     v.whatsapp = s.whatsapp;
-    v.support_email = s.support_email;
+    v.support_email = supportEmail();
     v.store_name = s.store_name;
     return v;
   });
@@ -166,6 +182,14 @@ module.exports = api => {
   });
   // Email app ka "Unsubscribe" button (RFC 8058 one-click)
   api.post('/api/newsletter/unsubscribe', ({ query }) => ({ ok: newsletter.unsubscribe(str(query.get('t'), 80)) }));
+
+  // ---------- Contact form ----------
+  // Ek IP se 15 minute mein 5 message; hp_field chhupa hua hai — sirf bot bharta hai.
+  const contactLimit = rateLimit({ windowMs: 15 * 60e3, limit: 5, message: 'Bahut zyada messages. 15 minute baad try karo ya WhatsApp karo.' });
+  api.post('/api/contact', contactLimit, ({ req, body }) => {
+    jsonOnly(req);
+    return contact.create(body, loadCustomer(req));
+  });
 
   // ---------- Crypto: Get It Sasta Pay ----------
   // Customer "Crypto se pay" dabata hai → Pay app par invoice → pay page ka link

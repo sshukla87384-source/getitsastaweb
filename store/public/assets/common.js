@@ -136,5 +136,5 @@ const GIS = (() => {
 
   document.addEventListener('DOMContentLoaded', () => { $$('[data-year]').forEach(el => { el.textContent = new Date().getFullYear(); }); });
 
-  return { $, $$, inr, esc, initials, slug, productUrl, store, api, toast, copy, paint, cover, tile, toDate, fmtDate, fmtTime, daysLeft, planLen, icons, creds };
+  return { $, $$, inr, esc, initials, slug, productUrl, store, api, toast, copy, paint, cover, tile, toDate, fmtDate, fmtTime, daysLeft, planLen, icons, creds, artFor };
 })();

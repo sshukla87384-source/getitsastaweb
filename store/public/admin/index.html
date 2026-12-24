@@ -6,7 +6,10 @@
 <title>Admin • Get It Sasta</title>
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#1B1240">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.svg?v=3d" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;700;800&family=Hind:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap">
@@ -17,7 +20,7 @@
 
 <main id="login" class="login" hidden>
   <form class="panel stack" id="loginForm" novalidate>
-    <a class="logo" href="/"><img src="/favicon.svg" alt="" width="34" height="34"><span class="word">get it <b>sasta</b></span></a>
+    <a class="logo" href="/"><img src="/favicon.svg?v=3d" alt="" width="34" height="34"><span class="word">get it <b>sasta</b></span></a>
     <h1 class="h3 m0">Admin login</h1>
     <label class="field">Username<input id="lu" autocomplete="username" required value="admin"></label>
     <label class="field">Password<input id="lp" type="password" autocomplete="current-password" required></label>
@@ -36,10 +39,11 @@
 
 <div id="app" class="shell" hidden>
   <aside class="side-nav">
-    <a class="logo" href="/" target="_blank" rel="noopener"><img src="/favicon.svg" alt="" width="30" height="30"><span class="word">get it <b>sasta</b></span></a>
+    <a class="logo" href="/" target="_blank" rel="noopener"><img src="/favicon.svg?v=3d" alt="" width="30" height="30"><span class="word">get it <b>sasta</b></span></a>
     <nav id="tabs" aria-label="Admin">
       <button data-tab="dash">Dashboard</button>
       <button data-tab="orders">Orders <span class="pill" id="navVerify" hidden></span></button>
+      <button data-tab="messages">Messages <span class="pill" id="navMsg" hidden></span></button>
       <button data-tab="products">Products</button>
       <button data-tab="customers">Customers</button>
       <button data-tab="coupons">Coupons</button>
@@ -76,6 +80,18 @@
       <div class="table-wrap"><table class="tbl" id="ordersTbl">
         <thead><tr><th>Order</th><th>Customer</th><th>Items</th><th class="r">Amount</th><th>Payment</th><th>Status</th><th>Time</th></tr></thead>
         <tbody></tbody></table></div>
+    </section>
+
+    <section data-view="messages" hidden>
+      <div class="view-head"><h1>Messages</h1><button class="btn btn-ghost" data-refresh>Refresh</button></div>
+      <p class="muted msg-intro">Website ke Contact form se aaye messages. "WhatsApp" dabao to customer ke number par jawab likh sakte ho.</p>
+      <div class="filters">
+        <div class="chips" id="msgChips" role="toolbar" aria-label="Message filter"></div>
+        <label class="search"><span class="sr">Search messages</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input id="mq" type="search" placeholder="Naam, number, order ID, message…"></label>
+      </div>
+      <div class="msg-list" id="msgList"></div>
     </section>
 
     <section data-view="products" hidden>
@@ -201,7 +217,12 @@
             <label class="field">Tagline<input id="s_tagline"></label>
             <label class="field">Top announcement<input id="s_announcement"></label>
             <label class="field">WhatsApp number<input id="s_whatsapp" inputmode="numeric" placeholder="919876543210"><small>Country code ke saath, bina + ke.</small></label>
-            <label class="field">Support email<input id="s_support_email" type="email"></label>
+            <label class="field">Support email<input id="s_support_email" type="email"><small>Is domain par mailbox (MX) na ho to site par email nahi dikhta.</small></label>
+            <h2 class="h3 m0 sep">Business details (Contact page par)</h2>
+            <label class="field">Legal / business naam<input id="s_business_name"></label>
+            <label class="field">Business address<input id="s_business_address"></label>
+            <label class="field">Grievance officer ka naam<input id="s_grievance_officer"></label>
+            <label class="field">GSTIN (ho to)<input id="s_gstin"></label>
             <h2 class="h3 m0 sep">Payment methods</h2>
             <label class="toggle"><input type="checkbox" id="s_pay_upi"> BharatPe / UPI QR (customer UTR daalega, aap BharatPe app mein milake verify karoge)</label>
             <label class="field">Customer ko dikhne wala naam<input id="s_upi_label" placeholder="BharatPe UPI"></label>
@@ -226,6 +247,7 @@
             <div class="pay-conn" id="payConn"></div>
             <h2 class="h3 m0 sep">Customer login</h2>
             <label class="toggle"><input type="checkbox" id="s_otp_login"> Email OTP se login (password ke saath)</label>
+            <label class="field">Google Client ID ("Continue with Google" ke liye)<input id="s_google_client_id" placeholder="1234567890-abc123.apps.googleusercontent.com" autocomplete="off" spellcheck="false"><small>console.cloud.google.com → APIs &amp; Services → Credentials → Create credentials → OAuth client ID → Web application. "Authorized JavaScript origins" mein https://getitsasta.com daalo. Yahan sirf Client ID paste karo, Client secret nahi chahiye. Khaali chhodo to button nahi dikhega.</small></label>
             <p class="err" id="sErr" hidden></p>
             <button class="btn btn-ink" type="submit">Settings save karo</button>
           </form>
@@ -359,10 +381,16 @@
     <div class="two">
       <label class="field">Kitni baar use ho<input id="c_uses" type="number" inputmode="numeric" min="0" value="0"><small>0 = unlimited</small></label>
       <label class="field">Expiry date<input id="c_exp" type="date"></label>
+      <label class="field">Expiry time (IST)<input id="c_time" type="time" value="23:59"></label>
     </div>
     <label class="field">Ek customer kitni baar use kare<input id="c_peruser" type="number" inputmode="numeric" min="0" value="0"><small>0 = unlimited</small></label>
     <label class="toggle"><input type="checkbox" id="c_first"> Sirf pehle order par</label>
     <label class="toggle"><input type="checkbox" id="c_show"> Cart aur checkout par sabko offer dikhao</label>
+    <label class="toggle"><input type="checkbox" id="c_sale"> ⏳ Home page par 3D sale countdown dikhao</label>
+    <div class="stack" id="c_sale_box" hidden>
+      <label class="field">Sale ka naam<input id="c_sale_title" maxlength="40" placeholder="New Year Sale"></label>
+      <p class="muted m0 small">Countdown upar wali expiry date + time par khatam hota hai, aur coupon bhi usi waqt band. Time aage badhane ke liye yahi coupon edit karo.</p>
+    </div>
     <label class="toggle"><input type="checkbox" id="c_active" checked> Active</label>
     <p class="err" id="cErr" hidden></p>
   </form>

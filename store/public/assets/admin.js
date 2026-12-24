@@ -1,7 +1,7 @@
 (() => {
   const { $, $$, inr, esc, api, toast, copy, paint, tile, fmtTime, fmtDate, icons } = GIS;
   const STATUS = { awaiting_payment: 'Payment baaki', verifying: 'Verify karo', paid: 'Deliver karo', delivered: 'Delivered', cancelled: 'Cancelled' };
-  const TABS = ['dash', 'orders', 'products', 'customers', 'coupons', 'newsletter', 'referrals', 'integrations', 'settings'];
+  const TABS = ['dash', 'orders', 'messages', 'products', 'customers', 'coupons', 'newsletter', 'referrals', 'integrations', 'settings'];
   let tab = 'dash', orderFilter = 'verifying', orderQ = '', orders = [], products = [], coupons = [], settings = {};
 
   $$('[data-close-drawer]').forEach(b => { b.innerHTML = icons.x; });
@@ -49,7 +49,7 @@
   $$('[data-refresh]').forEach(b => { b.onclick = () => { refresh(); toast('Refresh ho gaya'); }; });
   function refresh() {
     loadStats();
-    ({ orders: loadOrders, products: loadProducts, customers: loadCustomers, coupons: loadCoupons, newsletter: loadNewsletter, referrals: loadReferrals, integrations: () => GIS.adminInt?.load(), settings: loadSettings})[tab]?.();
+    ({ orders: loadOrders, messages: loadMessages, products: loadProducts, customers: loadCustomers, coupons: loadCoupons, newsletter: loadNewsletter, referrals: loadReferrals, integrations: () => GIS.adminInt?.load(), settings: loadSettings})[tab]?.();
   }
 
   // ---------- Drawers ----------
@@ -66,6 +66,7 @@
   async function loadStats() {
     let s; try { s = await call('/api/admin/stats'); } catch { return; }
     const nv = $('#navVerify'); nv.textContent = s.to_verify + s.to_deliver; nv.hidden = !(s.to_verify + s.to_deliver);
+    const nm = $('#navMsg'); nm.textContent = s.new_messages; nm.hidden = !s.new_messages;
     if (tab !== 'dash') return;
     const i = s.integrations, todo = [];
     if (!i.crypto_configured) todo.push('Crypto ke liye <b>Get It Sasta Pay</b> app chalao aur <b>PAY_URL</b>, <b>PAY_API_KEY</b>, <b>PAY_WEBHOOK_SECRET</b> daalo');
@@ -105,6 +106,59 @@
           ${(series.length - 1 - i) % 2 === 0 ? `<text x="${x + bw * 0.32}" y="${H - 8}" text-anchor="middle">${day}</text>` : ''}`;
       }).join('')}</svg>`;
   }
+
+  // ---------- Contact messages ----------
+  let msgFilter = 'new', msgQ = '', msgs = [];
+  const MSG_ST = { new: ['Naya', 'verifying'], replied: ['Jawab diya', 'delivered'], closed: ['Band', 'off'] };
+  const waNum = p => { const d = String(p).replace(/\D/g, ''); return d.length === 10 ? '91' + d : d; };
+  async function loadMessages() {
+    let d; try { d = await call(`/api/admin/messages?status=${msgFilter}&q=${encodeURIComponent(msgQ)}`); } catch (e) { toast(e.message); return; }
+    msgs = d.messages;
+    $('#msgChips').innerHTML = [['new', 'Naye'], ['replied', 'Jawab diya'], ['closed', 'Band'], ['', 'Sab']]
+      .map(([v, l]) => `<button class="chip" type="button" data-ms="${v}" aria-pressed="${v === msgFilter}">${l}${v ? `<span class="c">${d.counts[v]}</span>` : ''}</button>`).join('');
+    // note likhte waqt 45 second wala refresh use mita na de
+    if (document.activeElement?.matches('#msgList textarea')) return;
+    $('#msgList').innerHTML = msgs.length ? msgs.map(msgCard).join('') : `<div class="panel muted msg-empty">${msgQ ? 'Is search se koi message nahi mila.' : msgFilter === 'new' ? 'Koi naya message nahi. 🎉' : 'Yahan abhi kuch nahi hai.'}</div>`;
+  }
+  function msgCard(m) {
+    const hello = encodeURIComponent(`Hi ${m.name}, Get It Sasta se — aapke message ${m.ticket} ke baare mein: `);
+    const [label, cls] = MSG_ST[m.status] || MSG_ST.new;
+    return `<article class="panel msg ${m.status}" data-mid="${m.id}">
+      <header class="msg-head"><div><strong>${esc(m.name)}</strong> <span class="st ${cls}">${label}</span><small class="muted"><span class="mono">${esc(m.ticket)}</span> • ${fmtTime(m.created_at)}</small></div><span class="msg-topic">${esc(m.topic_label)}</span></header>
+      <p class="msg-text">${esc(m.message)}</p>
+      <div class="row-gap">
+        ${m.phone ? `<a class="btn btn-wa" href="https://wa.me/${waNum(m.phone)}?text=${hello}" target="_blank" rel="noopener">WhatsApp ${esc(m.phone)}</a>` : ''}
+        ${m.email ? `<a class="btn btn-ghost" href="mailto:${encodeURIComponent(m.email).replace('%40', '@')}?subject=${encodeURIComponent('Get It Sasta — ' + m.ticket)}">${esc(m.email)}</a>` : ''}
+        ${m.order_code ? `<button class="btn btn-ghost" type="button" data-order="${esc(m.order_code)}">Order ${esc(m.order_code)} dekho</button>` : ''}
+      </div>
+      <details class="msg-note"><summary>Private note${m.admin_note ? ' •' : ''}</summary><textarea rows="2" maxlength="1000" aria-label="Private note">${esc(m.admin_note)}</textarea><button class="btn btn-ghost" type="button" data-save-note>Note save karo</button></details>
+      <footer class="msg-foot">
+        ${m.status !== 'replied' ? '<button class="btn btn-ink" type="button" data-st="replied">✓ Jawab de diya</button>' : ''}
+        ${m.status !== 'closed' ? '<button class="btn btn-ghost" type="button" data-st="closed">Band karo</button>' : ''}
+        ${m.status !== 'new' ? '<button class="btn btn-ghost" type="button" data-st="new">Wapas naya</button>' : ''}
+        <button class="link danger-link" type="button" data-del-msg>Delete</button>
+      </footer>
+    </article>`;
+  }
+  async function patchMsg(id, body, done) {
+    try { await call(`/api/admin/messages/${id}`, { method: 'PATCH', body }); document.activeElement?.blur(); toast(done); await loadMessages(); loadStats(); }
+    catch (e) { toast(e.message); }
+  }
+  $('#msgChips').onclick = e => { const b = e.target.closest('[data-ms]'); if (b) { msgFilter = b.dataset.ms; loadMessages(); } };
+  let mqT; $('#mq').oninput = e => { clearTimeout(mqT); mqT = setTimeout(() => { msgQ = e.target.value.trim(); loadMessages(); }, 250); };
+  $('#msgList').addEventListener('click', async e => {
+    const card = e.target.closest('[data-mid]'); if (!card) return;
+    const id = +card.dataset.mid, m = msgs.find(x => x.id === id);
+    const st = e.target.closest('[data-st]');
+    if (st) return patchMsg(id, { status: st.dataset.st }, 'Status badal gaya');
+    if (e.target.closest('[data-save-note]')) return patchMsg(id, { admin_note: $('textarea', card).value }, 'Note save ho gaya');
+    const ord = e.target.closest('[data-order]');
+    if (ord) { orderQ = ord.dataset.order; orderFilter = ''; $('#oq').value = orderQ; return go('orders'); }
+    if (e.target.closest('[data-del-msg]') && confirm(`Message ${m?.ticket || ''} hamesha ke liye delete karein?`)) {
+      try { await call(`/api/admin/messages/${id}`, { method: 'DELETE', body: {} }); toast('Delete ho gaya'); await loadMessages(); loadStats(); }
+      catch (ex) { toast(ex.message); }
+    }
+  });
 
   // ---------- Orders ----------
   function renderStatusChips() {
@@ -364,7 +418,7 @@
   async function loadCoupons() {
     try { coupons = (await call('/api/admin/coupons')).filter(c => c.note !== 'newsletter' && c.note !== 'referral'); } catch (e) { toast(e.message); return; }
     $('#couponTbl tbody').innerHTML = coupons.length ? coupons.map(c => `<tr data-cid="${c.id}" tabindex="0">
-      <td><strong class="mono">${esc(c.code)}</strong>${c.show_offer ? '<br><small class="muted">Offer: cart / checkout par dikhta hai</small>' : ''}${c.first_order && !c.email ? '<br><small class="muted">Sirf pehla order</small>' : ''}${c.email ? `<br><small class="muted">${c.note === 'newsletter' ? 'Newsletter • ' : ''}sirf ${esc(c.email)}${c.first_order ? ' • pehla order' : ''}</small>` : ''}</td>
+      <td><strong class="mono">${esc(c.code)}</strong>${c.show_offer ? '<br><small class="muted">Offer: cart / checkout par dikhta hai</small>' : ''}${c.show_sale ? '<br><small class="muted">⏳ Home page sale countdown</small>' : ''}${c.first_order && !c.email ? '<br><small class="muted">Sirf pehla order</small>' : ''}${c.email ? `<br><small class="muted">${c.note === 'newsletter' ? 'Newsletter • ' : ''}sirf ${esc(c.email)}${c.first_order ? ' • pehla order' : ''}</small>` : ''}</td>
       <td>${c.kind === 'percent' ? `${c.value}%${c.max_discount ? ` (max ${inr(c.max_discount)})` : ''}` : inr(c.value)}</td>
       <td class="mono">${c.min_total ? inr(c.min_total) : '—'}</td>
       <td class="mono">${c.used}${c.max_uses ? ' / ' + c.max_uses : ''}</td>
@@ -382,14 +436,17 @@
     const exp = c?.expires_at ? new Date(c.expires_at.replace(' ', 'T') + 'Z').toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }) : '';
     $('#c_exp').value = exp; $('#c_active').checked = c ? c.active : true;
     $('#c_peruser').value = c?.per_user ?? 0; $('#c_first').checked = !!c?.first_order; $('#c_show').checked = !!c?.show_offer;
+    $('#c_time').value = c?.expires_at ? new Date(c.expires_at.replace(' ', 'T') + 'Z').toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' }) : '23:59';
+    $('#c_sale').checked = !!c?.show_sale; $('#c_sale_title').value = c?.sale_title || ''; $('#c_sale_box').hidden = !c?.show_sale;
     $('#cDelete').hidden = !c; showErr($('#cErr'));
     drawer('#couponDrawer', true); $('#c_code').focus();
   }
   $('#newCoupon').onclick = () => openCoupon(null);
+  $('#c_sale').onchange = e => { $('#c_sale_box').hidden = !e.target.checked; };
   $('#couponTbl tbody').addEventListener('click', e => { const r = e.target.closest('tr[data-cid]'); if (r) openCoupon(coupons.find(c => c.id === +r.dataset.cid)); });
   $('#cpForm').onsubmit = async e => {
     e.preventDefault(); showErr($('#cErr'));
-    const body = { code: $('#c_code').value, kind: $('#c_kind').value, value: $('#c_value').value, min_total: $('#c_min').value, max_discount: $('#c_maxd').value, max_uses: $('#c_uses').value, expires_at: $('#c_exp').value, active: $('#c_active').checked, per_user: $('#c_peruser').value, first_order: $('#c_first').checked, show_offer: $('#c_show').checked };
+    const body = { code: $('#c_code').value, kind: $('#c_kind').value, value: $('#c_value').value, min_total: $('#c_min').value, max_discount: $('#c_maxd').value, max_uses: $('#c_uses').value, expires_at: $('#c_exp').value, active: $('#c_active').checked, per_user: $('#c_peruser').value, first_order: $('#c_first').checked, show_offer: $('#c_show').checked, show_sale: $('#c_sale').checked, sale_title: $('#c_sale_title').value, expires_time: $('#c_time').value };
     try { await call(editingC ? `/api/admin/coupons/${editingC.id}` : '/api/admin/coupons', { method: editingC ? 'PUT' : 'POST', body }); toast('Coupon save ho gaya'); drawer('#couponDrawer', false); loadCoupons(); }
     catch (ex) { showErr($('#cErr'), ex.message); }
   };
@@ -399,7 +456,7 @@
   };
 
   // ---------- Settings ----------
-  const S_KEYS = ['store_name', 'tagline', 'announcement', 'upi_id', 'upi_name', 'upi_label', 'whatsapp', 'support_email'];
+  const S_KEYS = ['store_name', 'tagline', 'announcement', 'upi_id', 'upi_name', 'upi_label', 'whatsapp', 'support_email', 'business_name', 'business_address', 'grievance_officer', 'gstin', 'google_client_id'];
   async function loadSettings() {
     try { settings = await call('/api/admin/settings'); } catch (e) { toast(e.message); return; }
     for (const k of S_KEYS) $('#s_' + k).value = settings[k] || '';
@@ -615,7 +672,7 @@
 
   $('#adminLogoutAll').onclick = async () => { try { await call('/api/admin/logout-all', { method: 'POST', body: {} }); toast('Baaki devices se logout ho gaya'); } catch (ex) { toast(ex.message); } };
 
-  setInterval(() => { if (!document.hidden && !$('#app').hidden) { loadStats(); if (tab === 'orders' && $('#orderDrawer').hidden) loadOrders(); } }, 45000);
+  setInterval(() => { if (!document.hidden && !$('#app').hidden) { loadStats(); if (tab === 'orders' && $('#orderDrawer').hidden) loadOrders(); if (tab === 'messages') loadMessages(); } }, 45000);
   GIS.admin = { call, drawer, showErr, loadProducts: () => loadProducts(), get products() { return products; } };
   boot();
 })();

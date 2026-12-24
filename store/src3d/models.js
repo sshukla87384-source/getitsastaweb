@@ -31,7 +31,7 @@ export function extrude(shape, depth, bevel, material) {
   g.translate(0, 0, -depth / 2);
   return mesh(g, material);
 }
-function roundRect(w, h, r) {
+export function roundRect(w, h, r) {
   const s = new THREE.Shape(), x = -w / 2, y = -h / 2;
   s.moveTo(x + r, y); s.lineTo(x + w - r, y); s.quadraticCurveTo(x + w, y, x + w, y + r);
   s.lineTo(x + w, y + h - r); s.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
@@ -39,7 +39,7 @@ function roundRect(w, h, r) {
   s.lineTo(x, y + r); s.quadraticCurveTo(x, y, x + r, y);
   return s;
 }
-const slab = (w, h, r, d, material, bevel = .03) => extrude(roundRect(w, h, r), d, bevel, material);
+export const slab = (w, h, r, d, material, bevel = .03) => extrude(roundRect(w, h, r), d, bevel, material);
 
 // ---------- canvas textures ----------
 export function canvasTex(w, h, draw) {

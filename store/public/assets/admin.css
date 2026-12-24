@@ -313,3 +313,18 @@ tr.dim td{opacity:.5}
 }
 .int-list>*,.int-card>*{min-width:0}#intBody{min-width:0;max-width:100%}
 .field input[type=checkbox],.field input[type=radio],.role-opt input,.checks input,.ev-grid input{width:auto;flex:none;padding:0;margin-top:4px;accent-color:var(--brand)}.role-opt span{flex:1;text-align:left}
+
+/* ---------- Contact messages ---------- */
+.msg-intro{margin:-8px 0 16px}
+.msg-list{display:grid;gap:12px}
+.msg{display:grid;gap:10px}
+.msg.new{border-left:4px solid var(--sasta)}
+.msg-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}
+.msg-head small{display:block;margin-top:2px}
+.msg-topic{font-size:12.5px;font-weight:600;padding:4px 10px;border-radius:999px;background:var(--brand-soft);color:var(--brand);white-space:nowrap}
+.msg-text{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.msg-note summary{cursor:pointer;color:var(--muted);font-weight:600;font-size:14px}
+.msg-note textarea{display:block;width:100%;margin:8px 0;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--surface)}
+.msg-foot{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-top:1px dashed var(--line);padding-top:10px}
+.msg-foot .danger-link{margin-left:auto}
+.msg-empty{text-align:center;padding:34px}

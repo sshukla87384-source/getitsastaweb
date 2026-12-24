@@ -11,7 +11,30 @@
   const showErr = (el, m) => { el.textContent = m || ''; el.hidden = !m; };
 
   // ---------- Logged out ----------
-  let OPTS = { otp: false };
+  let OPTS = { otp: false, google: '' };
+  let gsi;                                       // Google ka sign-in script (sirf yahin load hota hai)
+  const loadGsi = () => (gsi ||= new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = 'https://accounts.google.com/gsi/client'; s.async = true;
+    s.onload = res; s.onerror = () => { gsi = null; s.remove(); rej(new Error('gsi')); };
+    document.head.append(s);
+  }));
+  async function onGoogle(resp) {
+    try {
+      const r = await api('/api/account/google', { method: 'POST', body: { credential: resp.credential } });
+      if (r.password_removed) toast('For your safety the old password was removed. You can set a new one in Profile.');
+      else toast(r.created ? 'Account created with Google ✓' : 'Logged in ✓');
+      setTimeout(afterLogin, r.password_removed ? 2400 : 300);
+    } catch (ex) { toast(ex.message); }
+  }
+  async function googleButton(box) {
+    try {
+      await loadGsi();
+      if (!box.isConnected) return;
+      google.accounts.id.initialize({ client_id: OPTS.google, callback: onGoogle, ux_mode: 'popup' });
+      google.accounts.id.renderButton(box, { type: 'standard', theme: 'outline', size: 'large', shape: 'pill', text: 'continue_with', logo_alignment: 'center', width: Math.round(Math.max(200, Math.min(400, box.clientWidth || 320))), locale: GIS.loc?.lang === 'hi' ? 'hi' : 'en' });
+    } catch { box.closest('.g-login').hidden = true; }
+  }
   const nextUrl = () => { const n = params.get('next') || ''; return /^\/(?!\/)/.test(n) ? n : ''; };
   function afterLogin() {
     const n = nextUrl();
@@ -34,10 +57,12 @@
         </ul>
       </section>
       <section class="panel auth-card">
+        ${OPTS.google && mode !== 'forgot' ? '<div class="g-login"><div id="gBtn" class="g-btn"></div><p class="g-or"><span>or use email</span></p></div>' : ''}
         <div class="seg" role="tablist" data-n="${tabs.length}">${tabs.map(([k, l]) => `<button role="tab" data-mode="${k}" aria-selected="${mode === k}">${l}</button>`).join('')}</div>
         <div id="authBody"></div>
       </section></div>`;
     $$('[data-mode]').forEach(b => { b.onclick = () => authView(b.dataset.mode); });
+    if ($('#gBtn')) googleButton($('#gBtn'));
     const body = $('#authBody');
     const remembered = store.get('gis-customer', {});
 
@@ -86,7 +111,7 @@
         const email = $('#email').value.trim();
         try {
           const r = await api('/api/account/forgot', { method: 'POST', body: { email } });
-          if (!r.email) { $('#ok').innerHTML = `<div class="status-box paid"><p>To reset your password, message us on WhatsApp <span class="mono">+${esc(r.whatsapp)}</span> or email <span class="mono">${esc(r.support_email)}</span> with your account email.</p></div>`; go.disabled = false; return; }
+          if (!r.email) { $('#ok').innerHTML = `<div class="status-box paid"><p>To reset your password, message us on WhatsApp <span class="mono">+${esc(r.whatsapp)}</span> ${r.support_email ? `or email <span class="mono">${esc(r.support_email)}</span> ` : ''}with your account email.</p></div>`; go.disabled = false; return; }
           resetStep(email);
         } catch (ex) { showErr($('#err'), ex.message); go.disabled = false; }
       };
@@ -252,7 +277,7 @@
           <p class="err" id="pErr" hidden></p><button class="btn btn-ink" type="submit">Save</button></form>
         <div class="stack">
           <form class="panel stack" id="pw" novalidate><h2 class="h3 m0">${me.has_password ? 'Change password' : 'Set a password'}</h2>
-            ${me.has_password ? '' : '<p class="muted m0 small">You currently log in with an OTP. Set a password to use either method.</p>'}
+            ${me.has_password ? '' : `<p class="muted m0 small">You currently log in with ${me.google ? 'Google' : 'an OTP'}. Set a password to use either method.</p>`}
             ${me.has_password ? '<label class="field">Current password<input id="pwCur" type="password" autocomplete="current-password"></label>' : ''}
             <label class="field">New password<input id="pwNew" type="password" autocomplete="new-password"><small>At least 8 characters</small></label>
             <p class="err" id="pwErr" hidden></p><button class="btn btn-ghost" type="submit">${me.has_password ? 'Update password' : 'Set password'}</button></form>

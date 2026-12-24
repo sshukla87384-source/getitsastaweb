@@ -94,7 +94,7 @@
             <div class="co-fields" id="coContact">${contact(d)}</div>
           </section>
           <section class="co-card">
-            <div class="co-card-head"><span class="co-num co-num-tag">${icons.tag}</span><div><h2>${esc(t('promo_title'))}</h2><p>${esc(t('promo_p'))}</p></div></div>
+            <div class="co-card-head"><span class="co-num co-num-tag">${icons.tag}</span><div><h2>${esc(t('promo_title'))}</h2><p>${esc(t(GIS.cart.state().data?.offers?.length ? 'promo_p' : 'promo_p0'))}</p></div></div>
             <div id="coPromo"></div>
           </section>
           <section class="co-card">

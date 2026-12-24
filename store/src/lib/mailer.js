@@ -100,6 +100,7 @@ const KINDS = {
   welcome: { key: 'mail_welcome', group: 'marketing', label: 'Newsletter: welcome + coupon code' },
   referral: { key: 'mail_referral', group: 'order', label: 'Referral reward (dost ne kharida → aapka code)' },
   campaign: { key: 'mail_campaign', group: 'marketing', label: 'Newsletter: naya product / offer (aap bhejte ho)' },
+  contact: { key: 'mail_contact', group: 'order', label: 'Contact form ka naya message (admin ko)' },
   test: { key: '', group: 'essential', label: 'Test email' },
 };
 const { db, getSettings } = require('../db');

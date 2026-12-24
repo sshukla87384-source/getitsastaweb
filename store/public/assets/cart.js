@@ -16,7 +16,12 @@
     reprice();   // pehle se laga coupon page load par bhi total mein dikhe
     renderAccountLink();
     if (d.settings.announcement && $('#announce')) $('#announce').textContent = d.settings.announcement;
-    $$('[data-support-email]').forEach(el => { el.textContent = d.settings.support_email; });
+    $$('[data-support-email]').forEach(el => { const e = d.settings.support_email; el.textContent = e || ''; if (el.matches('a')) el.href = e ? `mailto:${e}` : ''; const box = el.closest('[data-support-box]'); if (box) box.hidden = !e; });
+    const wa = String(d.settings.whatsapp || '').replace(/\D/g, '');
+    if (wa) {
+      $$('[data-wa]').forEach(a => { a.href = `https://wa.me/${wa}`; });
+      $$('[data-wa-num]').forEach(el => { el.textContent = '+' + (wa.length === 12 && wa.startsWith('91') ? `91 ${wa.slice(2, 7)} ${wa.slice(7)}` : wa); });
+    }
     render();
     return d;
   });

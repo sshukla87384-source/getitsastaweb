@@ -8,6 +8,29 @@
   }
   if (reduce) return;
 
+  // ---------- scroll par cards 3D mein palat kar aate hain (sirf neeche wale, upar wale turant) ----------
+  if ('IntersectionObserver' in window) {
+    const io = new IntersectionObserver(list => list.forEach(({ isIntersecting, target }) => {
+      if (!isIntersecting) return;
+      io.unobserve(target);
+      target.classList.add('in');
+      setTimeout(() => target.classList.remove('reveal', 'in'), 1300);   // baad mein tilt / hover normal
+    }), { rootMargin: '0px 0px -6% 0px' });
+    const seen = new WeakSet();
+    const watch = () => document.querySelectorAll('.grid .card, .why-card, .step, .cta-card, .faq details, .sec-head, .bm, .shop-head').forEach(el => {
+      if (seen.has(el) || !el.offsetParent) return;
+      seen.add(el);
+      if (el.getBoundingClientRect().top < innerHeight) return;
+      el.style.setProperty('--d', `${([...el.parentElement.children].indexOf(el) % 4) * 80}ms`);
+      el.classList.add('reveal');
+      io.observe(el);
+    });
+    let queued = false;
+    new MutationObserver(() => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; watch(); }); } })
+      .observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
+    watch();
+  }
+
   // ---------- 3D tilt (sirf mouse / trackpad) ----------
   const fine = matchMedia('(hover: hover) and (pointer: fine)');
   const VARS = ['--rx', '--ry', '--px', '--py', '--mx', '--my'];

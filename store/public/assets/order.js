@@ -119,6 +119,16 @@
     }
   }
 
+  // Payment verify / delivery par 3D gift + coins — har order-status par ek hi baar udta hai
+  const partied = new Set();
+  function party(o) {
+    const key = `gis-party-${o.code}-${o.status}`;
+    let fresh = false;
+    try { fresh = !localStorage.getItem(key); localStorage.setItem(key, '1'); } catch {}
+    if (fresh) partied.add(key);
+    return `<div class="party${partied.has(key) ? ' go' : ''}" aria-hidden="true"><img src="/assets/art/gift.webp" alt="" width="720" height="540"><i>${'<b>₹</b>'.repeat(12)}</i></div>`;
+  }
+
   function render(o) {
     order = o;
     document.title = `Order ${o.code} • ${o.store_name || 'Get It Sasta'}`;
@@ -129,9 +139,9 @@
         <p>${t('verifying_p', { u: `<span class="mono">${esc(o.utr)}</span>` })}</p></div>
         ${o.whatsapp ? `<a class="btn btn-wa btn-block" href="https://wa.me/${encodeURIComponent(o.whatsapp)}?text=${encodeURIComponent(t('wa_proof_msg', { c: o.code, u: o.utr, a: inr(o.total) }))}" target="_blank" rel="noopener">${esc(t('wa_proof'))}</a>` : ''}`;
     else if (o.locked) main = lockedBlock();
-    else if (o.status === 'paid') main = `<div class="status-box paid"><strong>${esc(t('paid_t'))}</strong>
+    else if (o.status === 'paid') main = `${party(o)}<div class="status-box paid"><strong>${esc(t('paid_t'))}</strong>
         <p>${esc(t('paid_p'))}</p></div>${codesBlock(o)}`;
-    else if (o.status === 'delivered') main = `<div class="status-box delivered"><strong>${esc(t('deliv_t'))}</strong><p>${esc(t('deliv_p'))}</p></div>
+    else if (o.status === 'delivered') main = `${party(o)}<div class="status-box delivered"><strong>${esc(t('deliv_t'))}</strong><p>${esc(t('deliv_p'))}</p></div>
         ${codesBlock(o)}
         ${o.delivery ? creds(o.delivery, t('delivery_details')) : ''}
         ${o.pay_method === 'crypto' && o.crypto?.amount ? `<p class="muted m0 small">${esc(t('crypto_paid'))}: ${esc(o.crypto.amount)} USDT${o.crypto.ref ? ` • ${esc(o.crypto.ref.split(':').pop().slice(0, 18))}…` : ''}</p>` : ''}
@@ -153,7 +163,8 @@
             <li class="t"><span>${esc(t('total'))}</span><span class="amt">${omoney(o, o.total, Number(o.usdt_total))}</span></li></ul></div>
           <div class="panel stack"><h2 class="h3 m0">${esc(t('need_help'))}</h2>
             <a class="btn btn-wa" href="${esc(help)}" target="_blank" rel="noopener">${esc(t('wa_chat'))}</a>
-            <p class="muted m0">${esc(t('or_email'))} <span class="mono">${esc(o.support_email || '')}</span></p>
+            <a class="btn btn-ghost" href="/contact?order=${encodeURIComponent(o.code)}&topic=order">${esc(t('cf_title'))}</a>
+            ${o.support_email ? `<p class="muted m0">${esc(t('or_email'))} <span class="mono">${esc(o.support_email)}</span></p>` : ''}
             <p class="muted m0">${esc(t('all_orders'))} <a href="/account">${esc(t('my_dashboard'))}</a></p></div>
         </aside>
       </div>`;

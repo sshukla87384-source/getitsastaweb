@@ -43,7 +43,7 @@ window.renderArt = (name, w, h) => {
 };
 
 // WhatsApp / social share wali photo (1200x630)
-window.renderOg = (w, h) => {
+window.renderOg = async (w, h, logo) => {
   const scene = stage(), root = new THREE.Group(); scene.add(root);
   const tags = [
     { d: { name: 'CapCut Pro', price: '₹469', mrp: '₹599', plan: '1 Month', off: 22 }, color: C.white, dark: false, p: [.5, 1.68, -.9], r: -.13 },
@@ -67,8 +67,14 @@ window.renderOg = (w, h) => {
   g.fillStyle = '#f6f3ff'; g.font = `800 62px ${FONT_D}`; g.fillText('Premium', 66, 222); g.fillText('tools.', 66, 298);
   g.fillStyle = '#ffd23f'; rrPath(g, 60, 322, 300, 92, 18); g.fill(); g.fillStyle = '#2b1d00'; g.fillText('Sasta', 76, 390);
   g.fillStyle = '#f6f3ff'; g.fillText('price.', 66, 484);
-  g.font = `700 30px ${FONT_D}`; g.fillText('get it sasta', 66, 100);
-  g.font = `600 28px ${FONT_B}`; g.fillStyle = '#c9c2ec'; g.fillText('getitsasta.com  •  UPI & crypto  •  Same-day delivery', 66, 562);
+  let tx = 66;
+  if (logo) {
+    const im = new Image();
+    im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(logo.replace('<svg ', '<svg width="256" height="256" '));
+    await im.decode(); g.drawImage(im, 62, 56, 66, 66); tx = 142;
+  }
+  g.font = `700 30px ${FONT_D}`; g.fillText('get it sasta', tx, 100);
+  g.font = `600 28px ${FONT_B}`; g.fillStyle = '#c9c2ec'; g.fillText('getitsasta.com  •  Official offers  •  UPI', 66, 562);
   return out.toDataURL('image/png');
 };
 
