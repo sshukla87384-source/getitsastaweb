@@ -149,11 +149,39 @@
     return best;
   }
 
-  function svg(text, { margin = 4, dark = '#1B1240', light = '#ffffff' } = {}) {
+  // brand: true → gol kinaro wali pattiyan, rangeen putli wali teen "aankhein" aur beech mein logo (logo = image ka URL).
+  // Beech ka logo ~4% module dhakta hai; level M ki 15% galti-sudhaar usse kaafi zyada hai.
+  // Aankhein jaan-boojh kar CHAUKOR hain: gol aankhon wala QR kuchh scanner (jaise OpenCV) bilkul nahi padh paate — test kiya hai.
+  function svg(text, { margin = 4, dark = '#1B1240', light = '#ffffff', brand = false, eye = '#5A2DF4', logo = '', round = .34, eyeRound = 0, pill = true, logoSize = 0 } = {}) {
     const g = encode(text), n = g.length, s = n + margin * 2;
+    if (!brand) {
+      let d = '';
+      for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (g[r][c]) d += `M${c + margin} ${r + margin}h1v1h-1z`;
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${s} ${s}" shape-rendering="crispEdges" role="img" aria-label="QR code"><rect width="${s}" height="${s}" fill="${light}"/><path d="${d}" fill="${dark}"/></svg>`;
+    }
+    const f = v => +v.toFixed(2);
+    // gol kone wala chaukor (x, y, chaudai, unchai, golai)
+    const rr = (x, y, w, h, q) => `M${f(x + q)} ${f(y)}h${f(w - 2 * q)}a${q} ${q} 0 0 1 ${q} ${q}v${f(h - 2 * q)}a${q} ${q} 0 0 1 -${q} ${q}h-${f(w - 2 * q)}a${q} ${q} 0 0 1 -${q} -${q}v-${f(h - 2 * q)}a${q} ${q} 0 0 1 ${q} -${q}z`;
+    const inEye = (r, c) => (r < 7 && c < 7) || (r < 7 && c >= n - 7) || (r >= n - 7 && c < 7);
+    const k = logo ? logoSize || (n >= 41 ? 9 : 7) : 0, lo = (n - k) / 2, hi = lo + k;
+    const inLogo = (r, c) => k && r >= lo && r < hi && c >= lo && c < hi;
+    const on = (r, c) => g[r][c] && !inEye(r, c) && !inLogo(r, c);
+    // ek line mein saath-saath wale module ek hi gol patti ban jaate hain
     let d = '';
-    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (g[r][c]) d += `M${c + margin} ${r + margin}h1v1h-1z`;
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${s} ${s}" shape-rendering="crispEdges" role="img" aria-label="QR code"><rect width="${s}" height="${s}" fill="${light}"/><path d="${d}" fill="${dark}"/></svg>`;
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+      if (!on(r, c)) continue;
+      let e = c; while (pill && e + 1 < n && on(r, e + 1)) e++;
+      d += round ? rr(c + margin, r + margin, e - c + 1, 1, round) : `M${c + margin} ${r + margin}h${e - c + 1}v1h-${e - c + 1}z`; c = e;
+    }
+    let eyes = '', pupils = '';
+    for (const [r, c] of [[0, 0], [0, n - 7], [n - 7, 0]]) {
+      const x = c + margin, y = r + margin;
+      const er = eyeRound;
+      eyes += er ? rr(x, y, 7, 7, er) + rr(x + 1, y + 1, 5, 5, f(Math.max(.2, er - .8))) : `M${x} ${y}h7v7h-7zM${x + 1} ${y + 1}h5v5h-5z`;
+      pupils += er ? rr(x + 2, y + 2, 3, 3, f(Math.min(1, er * .5))) : `M${x + 2} ${y + 2}h3v3h-3z`;
+    }
+    const lx = lo + margin, badge = k ? `<path d="${rr(lx + .25, lx + .25, k - .5, k - .5, 1.9)}" fill="${light}"/><image href="${String(logo).replace(/[<>"&]/g, '')}" x="${f(lx + 1.15)}" y="${f(lx + 1.15)}" width="${f(k - 2.3)}" height="${f(k - 2.3)}"/>` : '';
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${s} ${s}" role="img" aria-label="QR code"><rect width="${s}" height="${s}" fill="${light}"/><path d="${d}" fill="${dark}"/><path d="${eyes}" fill="${dark}" fill-rule="evenodd"/><path d="${pupils}" fill="${eye}"/>${badge}</svg>`;
   }
 
   const QR = { encode, svg };

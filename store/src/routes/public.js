@@ -10,7 +10,7 @@ const newsletter = require('../lib/newsletter');
 const contact = require('../lib/contact');
 
 const orderLimit = rateLimit({ windowMs: 15 * 60e3, limit: 20, message: 'Bahut zyada orders. 15 minute baad try karo.' });
-const lookupLimit = rateLimit({ windowMs: 60e3, limit: 60 });
+const lookupLimit = rateLimit({ windowMs: 60e3, limit: 90 });   // order page payment ka intezaar karte hue har ~6 sec poochta hai
 const couponLimit = rateLimit({ windowMs: 60e3, limit: 20, message: 'Bahut zyada coupon try. Ek minute ruko.' });
 
 const chatLimit = rateLimit({ windowMs: 60e3, limit: 40, message: 'Bahut zyada requests. Thodi der baad try karo.' });
@@ -137,11 +137,18 @@ module.exports = api => {
       // INR = UPI (+ crypto). Baaki currency = USD / USDT (crypto). Crypto band ho to UPI hi.
       const intl = (o.currency || 'INR') !== 'INR';
       const showUpi = pay.upi && (!intl || !pay.crypto);
+      // Unique amount (BharatPe auto-verify): QR / app link mein wahi amount, aur page khula ho to BharatPe se jaldi-jaldi poochho
+      const upiv = require('../lib/upiverify');
+      if (showUpi && !o.pay_paise) o.pay_paise = upiv.assign(o.id);
+      const due = showUpi ? upiv.payable(o) : { auto: false, paise: o.total * 100 };
+      if (due.auto && query.get('live') === '1') upiv.touch(o.id);
+      const am = (due.paise / 100).toFixed(2);
       v.payment = {
         crypto: pay.crypto, crypto_networks: pay.crypto_networks, upi_label: pay.upi_label, intl,
         upi: showUpi ? {
-          upi_id: s.upi_id, upi_name: s.upi_name, qr: s.upi_qr || '',
-          link: `upi://pay?pa=${encodeURIComponent(s.upi_id).replace('%40', '@')}&pn=${encodeURIComponent(s.upi_name)}&am=${o.total}.00&cu=INR&tn=${encodeURIComponent(o.code)}`,
+          upi_id: s.upi_id, upi_name: s.upi_name, qr: due.auto ? '' : s.upi_qr || '',   // unique amount ho to hamesha amount wala QR
+          auto: due.auto, amount: am,
+          link: `upi://pay?pa=${encodeURIComponent(s.upi_id).replace('%40', '@')}&pn=${encodeURIComponent(s.upi_name)}&am=${am}&cu=INR&tn=${encodeURIComponent(o.code)}`,
         } : null,
       };
     }

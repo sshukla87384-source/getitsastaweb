@@ -190,6 +190,10 @@ button.kpi:hover{border-color:var(--ink-2)}
 .bp-box{display:grid;gap:10px;border:1px solid var(--line);border-radius:14px;padding:14px;background:var(--paper)}
 .bp-row{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
 .bp-row .field{flex:1 1 150px}
+.bp-pay{display:grid;gap:6px;border-top:1px dashed var(--line);padding-top:10px}
+.bp-pay ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.bp-pay li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:baseline;font-size:13.5px}
+.bp-pay li span{min-width:0;overflow-wrap:anywhere}
 .ok-t{color:var(--ok);font-weight:600}
 .pay-conn{display:grid;gap:8px}
 .bulk-price{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-bottom:16px}

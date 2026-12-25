@@ -229,8 +229,8 @@
             <label class="field">UPI ID (BharatPe merchant UPI ID)<input id="s_upi_id" placeholder="BHARATPE.XXXXX@fbpe"></label>
             <label class="field">UPI par dikhne wala naam<input id="s_upi_name"></label>
             <div class="bp-box" id="bpBox">
-              <strong>BharatPe auto-verify (UTR)</strong>
-              <p class="muted m0 small">Customer UTR daale → BharatPe mein wahi UTR + bilkul wahi amount mila to order turant Paid. BharatPe ka official API nahi hai; ye BharatPe dashboard wale login (mobile + OTP) se chalta hai. Login expire ho to UPI wapas manual verify par chala jaata hai.</p>
+              <strong>UPI apne aap verify (BharatPe)</strong>
+              <p class="muted m0 small">Har order ko ek alag amount milta hai (jaise ₹469 ki jagah ₹468.37). Customer QR scan karke wahi amount pay karta hai, aur BharatPe mein wo amount dikhte hi order khud Paid + deliver ho jaata hai — UTR daalne ki zarurat nahi. BharatPe ka official API nahi hai; ye BharatPe dashboard wale login (mobile + OTP) se chalta hai. Login expire ho to UPI wapas UTR + haath se verify par chala jaata hai.</p>
               <p class="small m0" id="bpStatus"></p>
               <div class="bp-row" id="bpLogin">
                 <label class="field">BharatPe mobile<input id="bpMobile" inputmode="numeric" maxlength="10" placeholder="98XXXXXXXX" autocomplete="off"></label>
@@ -238,9 +238,11 @@
                 <label class="field" id="bpOtpWrap" hidden>OTP<input id="bpOtp" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></label>
                 <button class="btn btn-ink sm" type="button" id="bpVerifyBtn" hidden>Login karo</button>
               </div>
-              <div class="row-gap" id="bpActions" hidden><button class="btn btn-ghost sm" type="button" id="bpTest">Test</button><button class="btn btn-ghost sm" type="button" id="bpRecheck">Pending UTR abhi check karo</button><button class="link danger-link" type="button" id="bpLogout">BharatPe logout</button></div>
+              <div class="row-gap" id="bpActions" hidden><button class="btn btn-ghost sm" type="button" id="bpTest">Test</button><button class="btn btn-ghost sm" type="button" id="bpRecheck">Abhi check karo</button><button class="link danger-link" type="button" id="bpLogout">BharatPe logout</button></div>
               <p class="small m0" id="bpRes"></p>
-              <label class="toggle"><input type="checkbox" id="s_bharatpe_auto"> UTR apne aap verify karo (BharatPe se)</label>
+              <label class="toggle"><input type="checkbox" id="s_bharatpe_auto"> BharatPe se apne aap verify karo</label>
+              <label class="toggle"><input type="checkbox" id="s_upi_unique"> Har order ka unique amount (kuchh paise kam) — bina UTR ke turant verify</label>
+              <div class="bp-pay" id="bpPay" hidden></div>
             </div>
             <label class="toggle"><input type="checkbox" id="s_pay_crypto"> Crypto (Get It Sasta Pay — Binance Pay, USDT BEP20 / TRC20)</label>
             <label class="field">1 USDT = kitne ₹<input id="s_usdt_inr_rate" type="number" step="0.01" min="10" max="1000" inputmode="decimal"><small>Jis plan ka "Crypto price (USDT)" khaali hai, uska USDT price isi rate se banega. Har plan ka apna USDT price Products mein daalo.</small></label>

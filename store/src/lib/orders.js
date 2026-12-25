@@ -93,6 +93,8 @@ function createOrder({ customerId, name, email, phone, items, coupon, currency =
     priced.lines.forEach((l, i) => ins.run(oid, l.pid, l.id, l.product_name, l.label, l.price, l.qty, l.days, l.delivery, usdt.lines[i]));
     return oid;
   })();
+  // UPI ka unique amount (BharatPe auto-verify chalu ho tab) — isi se payment apne aap pehchana jaata hai
+  try { require('./upiverify').assign(id); } catch (e) { console.error('[upi amount]', e.message); }
   const order = getOrder(id);
   const s = getSettings();
   notifyTelegram(`🛒 Naya order ${code}\n${name} • ${phone}\n${priced.lines.map(l => `• ${l.product_name} (${l.label}) x${l.qty}`).join('\n')}\nTotal: ₹${priced.total}${currency !== 'INR' ? ` ($${(usdt.total / 1e6).toFixed(2)} • ${currency})` : ''}${priced.discount ? ` (coupon ${priced.coupon.code} −₹${priced.discount})` : ''}\n${baseUrl()}/admin/`);
@@ -227,7 +229,7 @@ function orderView(o, { admin = false, locked = false } = {}) {
     usdt_total: o.usdt_micro ? (o.usdt_micro / 1e6).toFixed(2) : '',
     currency: o.currency || 'INR',
   };
-  if (admin) Object.assign(v, { id: o.id, phone: o.phone, admin_note: o.admin_note, customer_id: o.customer_id, gw_invoice: o.gw_invoice, gw_ref: o.gw_ref });
+  if (admin) Object.assign(v, { id: o.id, phone: o.phone, admin_note: o.admin_note, customer_id: o.customer_id, gw_invoice: o.gw_invoice, gw_ref: o.gw_ref, pay_amount: o.pay_paise ? o.pay_paise / 100 : 0 });
   return v;
 }
 

@@ -254,11 +254,11 @@ module.exports = api => {
   api.delete('/api/admin/coupons/:id', requireAdmin, ({ params }) => { db.prepare('DELETE FROM coupons WHERE id = ?').run(int(params.id)); return { ok: true }; });
 
   // ---------- Settings ----------
-  const KEYS = ['store_name', 'tagline', 'announcement', 'upi_id', 'upi_name', 'upi_label', 'whatsapp', 'support_email', 'business_name', 'business_address', 'grievance_officer', 'gstin', 'google_client_id', 'upi_qr', 'pay_upi', 'pay_crypto', 'otp_login', 'usdt_inr_rate', 'bharatpe_auto', 'currencies_on', 'default_lang',
+  const KEYS = ['store_name', 'tagline', 'announcement', 'upi_id', 'upi_name', 'upi_label', 'whatsapp', 'support_email', 'business_name', 'business_address', 'grievance_officer', 'gstin', 'google_client_id', 'upi_qr', 'pay_upi', 'pay_crypto', 'otp_login', 'usdt_inr_rate', 'bharatpe_auto', 'upi_unique', 'currencies_on', 'default_lang',
     'newsletter_on', 'newsletter_pct', 'newsletter_max_off', 'newsletter_delay', 'newsletter_days', 'mail_year_cap', 'mail_reserve',
     'mail_otp', 'mail_admin_otp', 'mail_order_placed', 'mail_order_paid', 'mail_order_delivered', 'mail_welcome', 'mail_campaign', 'mail_referral', 'mail_contact',
     'ref_on', 'ref_friend_pct', 'ref_reward_pct', 'ref_reward_max', 'ref_days'];
-  const BOOL = new Set(['pay_upi', 'pay_crypto', 'otp_login', 'bharatpe_auto', 'newsletter_on', 'mail_otp', 'mail_admin_otp', 'mail_order_placed', 'mail_order_paid', 'mail_order_delivered', 'mail_welcome', 'mail_campaign', 'mail_referral', 'mail_contact', 'ref_on']);
+  const BOOL = new Set(['pay_upi', 'pay_crypto', 'otp_login', 'bharatpe_auto', 'upi_unique', 'newsletter_on', 'mail_otp', 'mail_admin_otp', 'mail_order_placed', 'mail_order_paid', 'mail_order_delivered', 'mail_welcome', 'mail_campaign', 'mail_referral', 'mail_contact', 'ref_on']);
   const NUMS = { newsletter_pct: [1, 90], newsletter_max_off: [0, 100000], newsletter_delay: [3, 600], newsletter_days: [1, 365], mail_year_cap: [100, 10000000], mail_reserve: [0, 1000000], ref_friend_pct: [1, 90], ref_reward_pct: [1, 90], ref_reward_max: [0, 100000], ref_days: [1, 365] };
   const view = () => ({ ...getSettings(), bharatpe_session: undefined, crypto_ready: pay.ready(), crypto_configured: pay.configured(), pay_url: config.PAY_URL, pay_webhook: !!config.PAY_WEBHOOK_SECRET, mail_ready: config.mailReady(), data_dir: config.DATA_DIR });
   api.get('/api/admin/settings', requireAdmin, view);
@@ -401,7 +401,11 @@ module.exports = api => {
     catch (e) { fail(502, e.message); }
   });
   api.post('/api/admin/bharatpe/logout', requireAdmin, () => { bharatpe.logout(); return bharatpe.status(); });
-  api.post('/api/admin/bharatpe/recheck', requireAdmin, async () => { await require('../lib/upiverify').tick(); return { ok: true }; });
+  api.post('/api/admin/bharatpe/recheck', requireAdmin, async () => {
+    try { const paid = await require('../lib/upiverify').tick({ force: true }); return { ok: true, paid, ...bharatpe.status() }; }
+    catch (e) { return { ok: false, message: e.message, ...bharatpe.status() }; }
+  });
+  api.get('/api/admin/bharatpe/payments', requireAdmin, () => ({ payments: require('../lib/upiverify').recent(12) }));
 
   // ---------- Crypto: Get It Sasta Pay connection ----------
   api.post('/api/admin/pay/test', requireAdmin, async () => {

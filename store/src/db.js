@@ -174,6 +174,22 @@ addColumn('coupons', 'per_user', 'INTEGER NOT NULL DEFAULT 0');   // ek email ki
 addColumn('coupons', 'show_sale', 'INTEGER NOT NULL DEFAULT 0');  // home page par 3D sale countdown (expiry tak)
 addColumn('coupons', 'sale_title', "TEXT NOT NULL DEFAULT ''");   // jaise 'New Year Sale'
 addColumn('customers', 'google_sub', "TEXT NOT NULL DEFAULT ''");  // "Continue with Google" wala Google account ID
+addColumn('orders', 'pay_paise', 'INTEGER');                         // UPI ka unique amount (paise) — isi se payment apne aap pehchana jaata hai
+db.exec(`
+CREATE INDEX IF NOT EXISTS idx_orders_pay ON orders(pay_paise) WHERE pay_paise IS NOT NULL;
+-- BharatPe mein dikhe UPI payments (ek UTR ek hi baar ginne ke liye; admin ko bina-order wale payment dikhane ke liye)
+CREATE TABLE IF NOT EXISTS upi_payments (
+  utr TEXT PRIMARY KEY,
+  paise INTEGER NOT NULL,
+  payer TEXT NOT NULL DEFAULT '',
+  vpa TEXT NOT NULL DEFAULT '',
+  paid_at INTEGER NOT NULL DEFAULT 0,
+  order_id INTEGER,
+  note TEXT NOT NULL DEFAULT '',
+  seen_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_upi_payments_seen ON upi_payments(seen_at);
+`);
 db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_customers_google ON customers(google_sub) WHERE google_sub != ''");
 addColumn('plans', 'api_action_id', 'INTEGER');                      // delivery = 'api' → is action se supplier se mangwao
 addColumn('plans', 'api_ref', "TEXT NOT NULL DEFAULT ''");          // supplier ka product / SKU id
@@ -385,6 +401,7 @@ const DEFAULT_SETTINGS = {
   usdt_inr_rate: '90',   // 1 USDT = kitne ₹ — jis plan ka USDT price khaali hai uske liye
   upi_label: 'BharatPe UPI',
   bharatpe_auto: '0',
+  upi_unique: '1',       // BharatPe juda ho to: har order ka unique amount + bina UTR ke auto-verify
   // Currency / language
   currencies_on: 'INR,USD,EUR,GBP,AED,SAR,CAD,AUD,SGD',
   fx_rates: '',          // 1 USD = kitna (auto roz update), JSON

@@ -198,7 +198,7 @@
         <dt>Customer</dt><dd>${esc(o.name)} ${o.customer_id ? '<span class="mini-auto">account</span>' : ''}</dd>
         <dt>Phone</dt><dd class="mono">${esc(o.phone)}</dd>
         <dt>Email</dt><dd>${esc(o.email)}</dd>
-        <dt>Amount</dt><dd class="mono"><strong>${inr(o.total)}</strong>${o.discount ? ` <span class="muted">(${inr(o.subtotal)} − ${inr(o.discount)} ${esc(o.coupon_code)})</span>` : ''}</dd>
+        <dt>Amount</dt><dd class="mono"><strong>${inr(o.total)}</strong>${o.discount ? ` <span class="muted">(${inr(o.subtotal)} − ${inr(o.discount)} ${esc(o.coupon_code)})</span>` : ''}${o.pay_amount ? ` <span class="muted">• UPI ka unique amount ₹${Number(o.pay_amount).toFixed(2)}</span>` : ''}</dd>
         <dt>Payment</dt><dd class="mono">${o.pay_method === 'crypto' ? `Crypto ${esc(o.crypto_amount)} ${o.gw_ref ? '• ' + esc(o.gw_ref) : '(pending)'}` : o.utr ? `UPI UTR ${esc(o.utr)} <button class="link" id="cpUtr" type="button">copy</button>` : '—'}</dd>
         <dt>Bana</dt><dd>${fmtTime(o.created_at)}</dd>
         ${o.paid_at ? `<dt>Paid</dt><dd>${fmtTime(o.paid_at)}</dd>` : ''}
@@ -463,7 +463,7 @@
     $('#s_pay_upi').checked = settings.pay_upi === '1';
     $('#s_otp_login').checked = settings.otp_login === '1';
     $('#s_pay_crypto').checked = settings.pay_crypto === '1';
-    $('#s_bharatpe_auto').checked = settings.bharatpe_auto === '1';
+    $('#s_bharatpe_auto').checked = settings.bharatpe_auto === '1'; $('#s_upi_unique').checked = settings.upi_unique === '1';
     loadBharatpe();
     $('#s_usdt_inr_rate').value = settings.usdt_inr_rate || '';
     renderPayConn();
@@ -612,23 +612,33 @@
   const bpRes = (msg, ok) => { const r = $('#bpRes'); r.textContent = msg || ''; r.className = 'small m0 ' + (ok === true ? 'ok-t' : ok === false ? 'err' : ''); };
   function renderBp(st) {
     $('#bpStatus').innerHTML = st.connected
-      ? `${st.state === 'expired' ? '<b class="err">⚠️ Login expire ho gaya — dobara OTP se login karo.</b>' : '<b class="ok-t">✓ BharatPe juda hai</b>'} • ${esc(st.mobile)}${st.merchant_id ? ` • merchant ${esc(st.merchant_id)}` : ''} • ${st.auto ? 'Auto-verify ON' : 'Auto-verify OFF (neeche tick karke Save)'}`
-      : 'BharatPe login nahi hai — UTR abhi haath se verify hote hain.';
+      ? `${st.state === 'expired' ? '<b class="err">⚠️ Login expire ho gaya — dobara OTP se login karo.</b>' : '<b class="ok-t">✓ BharatPe juda hai</b>'} • ${esc(st.mobile)}${st.merchant_id ? ` • merchant ${esc(st.merchant_id)}` : ''} • ${st.auto ? (st.unique ? 'Auto-verify ON (unique amount)' : 'Auto-verify ON (sirf UTR)') : 'Auto-verify OFF (neeche tick karke Save)'}`
+      : 'BharatPe login nahi hai — payment abhi haath se verify hote hain.';
     $('#bpLogin').hidden = st.connected && st.state !== 'expired';
     $('#bpActions').hidden = !st.connected;
+    if ('auto' in st) $('#s_bharatpe_auto').checked = !!st.auto;
+    if (st.connected) loadBpPay(); else $('#bpPay').hidden = true;
+  }
+  // BharatPe mein dikhe haal ke payments: kaun sa kis order se juda
+  async function loadBpPay() {
+    try {
+      const { payments } = await call('/api/admin/bharatpe/payments'), box = $('#bpPay');
+      box.hidden = !payments.length;
+      box.innerHTML = payments.length ? `<b class="small">Haal ke UPI payments</b><ul>${payments.map(p => `<li><span class="mono">₹${Number(p.amount).toFixed(2)}</span><span>${esc(p.payer || '—')}<small class="muted"> • ${esc(new Date(p.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))} • UTR ${esc(p.utr)}</small></span><span class="${p.order ? 'ok-t' : 'muted'}">${p.order ? '✓ ' + esc(p.order) : esc(p.note || 'koi order nahi')}</span></li>`).join('')}</ul>` : '';
+    } catch {}
   }
   async function loadBharatpe() { try { renderBp(await call('/api/admin/bharatpe')); } catch {} }
   $('#bpOtpBtn').onclick = async () => {
     bpRes('OTP bhej rahe hain…');
-    try { const r = await call('/api/admin/bharatpe/otp', { method: 'POST', body: { mobile: $('#bpMobile').value.trim() } }); bpUuid = r.uuid; $('#bpOtpWrap').hidden = $('#bpVerifyBtn').hidden = false; $('#bpOtp').focus(); bpRes('BharatPe ne OTP bheja — daal ke "Login karo" dabao.', true); }
+    try { const r = await call('/api/admin/bharatpe/otp', { method: 'POST', body: { mobile: $('#bpMobile').value.trim() } }); bpUuid = r.uuid; $('#bpOtpWrap').hidden = $('#bpVerifyBtn').hidden = false; $('#bpOtp').focus(); bpRes('BharatPe ne aapke mobile par OTP bheja — yahan daal ke "Login karo" dabao.', true); }
     catch (ex) { bpRes(ex.message, false); }
   };
   $('#bpVerifyBtn').onclick = async () => {
-    try { const st = await call('/api/admin/bharatpe/verify', { method: 'POST', body: { uuid: bpUuid, otp: $('#bpOtp').value.trim() } }); $('#bpOtp').value = ''; $('#bpOtpWrap').hidden = $('#bpVerifyBtn').hidden = true; renderBp(st); bpRes('✓ Login ho gaya. Ab "Test" dabao, phir auto-verify tick karke Save.', true); }
+    try { const st = await call('/api/admin/bharatpe/verify', { method: 'POST', body: { uuid: bpUuid, otp: $('#bpOtp').value.trim() } }); $('#bpOtp').value = ''; $('#bpOtpWrap').hidden = $('#bpVerifyBtn').hidden = true; renderBp(st); bpRes('✓ Login ho gaya, auto-verify chalu hai. "Test" dabakar dekh lo ki payments ki list aa rahi hai.', true); }
     catch (ex) { bpRes(ex.message, false); }
   };
   $('#bpTest').onclick = async () => { bpRes('Check ho raha hai…'); try { const r = await call('/api/admin/bharatpe/test', { method: 'POST', body: {} }); renderBp(r); bpRes(r.message, true); } catch (ex) { bpRes(ex.message, false); loadBharatpe(); } };
-  $('#bpRecheck').onclick = async () => { try { await call('/api/admin/bharatpe/recheck', { method: 'POST', body: {} }); bpRes('Pending UTR check ho gaye.', true); loadStats(); } catch (ex) { bpRes(ex.message, false); } };
+  $('#bpRecheck').onclick = async () => { bpRes('Check ho raha hai…'); try { const r = await call('/api/admin/bharatpe/recheck', { method: 'POST', body: {} }); renderBp(r); bpRes(r.ok ? (r.paid ? `✓ ${r.paid} order Paid ho gaye.` : 'Check ho gaya — abhi koi naya payment match nahi hua.') : r.message, r.ok); loadStats(); } catch (ex) { bpRes(ex.message, false); } };
   $('#bpLogout').onclick = async () => { try { renderBp(await call('/api/admin/bharatpe/logout', { method: 'POST', body: {} })); bpRes('BharatPe se logout ho gaya.'); } catch (ex) { bpRes(ex.message, false); } };
 
   function renderPayConn() {
@@ -650,7 +660,7 @@
     e.preventDefault(); showErr($('#sErr'));
     const body = Object.fromEntries(S_KEYS.map(k => [k, $('#s_' + k).value.trim()]));
     body.pay_upi = $('#s_pay_upi').checked; body.otp_login = $('#s_otp_login').checked;
-    body.pay_crypto = $('#s_pay_crypto').checked; body.usdt_inr_rate = $('#s_usdt_inr_rate').value; body.bharatpe_auto = $('#s_bharatpe_auto').checked;
+    body.pay_crypto = $('#s_pay_crypto').checked; body.usdt_inr_rate = $('#s_usdt_inr_rate').value; body.bharatpe_auto = $('#s_bharatpe_auto').checked; body.upi_unique = $('#s_upi_unique').checked;
     try { settings = await call('/api/admin/settings', { method: 'PUT', body }); toast('Settings save ho gayi'); }
     catch (ex) { showErr($('#sErr'), ex.message); }
   };
