@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Admin password reset • Get It Sasta</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#1B1240">
+<link rel="icon" href="/favicon.svg?v=3d" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;700;800&family=Hind:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="/assets/brand.css">
+</head>
+<body>
+<header class="bar"><div class="wrap">
+  <a class="logo" href="/" aria-label="Get It Sasta home"><img src="/favicon.svg?v=3d" alt="" width="34" height="34"><span class="word">get it <b>sasta</b></span></a>
+</div></header>
+<main class="page"><div class="wrap">
+  <form class="panel stack narrow" id="rf" novalidate>
+    <h1 class="h3 m0">Admin ka naya password</h1>
+    <p class="muted m0">Username <b class="mono">admin</b> hi rahega. Naya password yaad rakhna (ya phone ke password manager mein save kar lena).</p>
+    <label class="field">Naya password<input id="r1" type="password" autocomplete="new-password" minlength="10" required><small>Kam se kam 10 characters</small></label>
+    <label class="field">Wahi password dobara<input id="r2" type="password" autocomplete="new-password" minlength="10" required></label>
+    <label class="toggle"><input type="checkbox" id="rshow"> Password dikhao</label>
+    <p class="err" id="rerr" hidden></p>
+    <button class="btn btn-primary btn-lg" type="submit" id="rbtn">Password set karo</button>
+  </form>
+  <div class="panel stack narrow" id="rdone" hidden>
+    <h1 class="h3 m0">✓ Password badal gaya</h1>
+    <p class="m0">Ab username <b class="mono" id="ruser">admin</b> aur naye password se login karo.</p>
+    <a class="btn btn-primary btn-lg" href="/admin/">Admin panel kholo</a>
+  </div>
+</div></main>
+<script src="/assets/admin-reset.js"></script>
+</body>
+</html>

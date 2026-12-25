@@ -45,6 +45,25 @@ module.exports = api => {
     startAdminSession(ctx, a.id);
     return { username: a.username };
   });
+  // Password bhool gaye: server par `node scripts/admin-reset-link.js` ek baar chalne wala link banata hai (15 min).
+  // Link wala token sirf uska hash yahan settings mein rehta hai.
+  const resetLimit = rateLimit({ windowMs: 15 * 60e3, limit: 8, message: 'Bahut zyada try. 15 minute baad.' });
+  api.post('/api/admin/reset', resetLimit, ({ req, body }) => {
+    jsonOnly(req);
+    let r = null; try { r = JSON.parse(getSettings().admin_reset || 'null'); } catch {}
+    const given = require('crypto').createHash('sha256').update(str(body.token, 200)).digest();
+    const ok = r && r.hash && Date.now() < r.exp && require('crypto').timingSafeEqual(given, Buffer.from(r.hash, 'hex'));
+    if (!ok) fail(400, 'Ye link galat hai ya expire ho gaya. Naya link banwao.');
+    const next = str(body.password, 200);
+    if (next.length < 10) fail(400, 'Password kam se kam 10 characters ka rakho.');
+    const a = plain(db.prepare('SELECT id, username FROM admins WHERE username = ?').get(r.user));
+    if (!a) fail(400, 'Admin account nahi mila.');
+    db.prepare('UPDATE admins SET password_hash = ? WHERE id = ?').run(hashPassword(next), a.id);
+    db.prepare('DELETE FROM sessions WHERE admin_id = ?').run(a.id);
+    db.prepare("DELETE FROM settings WHERE key = 'admin_reset'").run();
+    console.warn(`[admin] "${a.username}" ka password reset link se badla gaya`);
+    return { ok: true, username: a.username };
+  });
   api.post('/api/admin/logout-all', requireAdmin, ({ req }) => { db.prepare('DELETE FROM sessions WHERE admin_id = ? AND token != ?').run(req.admin.id, req.admin.token); return { ok: true }; });
   api.post('/api/admin/logout', requireAdmin, ({ req, ctx }) => { endAdminSession(ctx, req.admin.token); return { ok: true }; });
   api.get('/api/admin/me', requireAdmin, ({ req }) => ({ username: req.admin.username }));
@@ -260,7 +279,7 @@ module.exports = api => {
     'ref_on', 'ref_friend_pct', 'ref_reward_pct', 'ref_reward_max', 'ref_days'];
   const BOOL = new Set(['pay_upi', 'pay_crypto', 'otp_login', 'bharatpe_auto', 'upi_unique', 'newsletter_on', 'mail_otp', 'mail_admin_otp', 'mail_order_placed', 'mail_order_paid', 'mail_order_delivered', 'mail_welcome', 'mail_campaign', 'mail_referral', 'mail_contact', 'ref_on']);
   const NUMS = { newsletter_pct: [1, 90], newsletter_max_off: [0, 100000], newsletter_delay: [3, 600], newsletter_days: [1, 365], mail_year_cap: [100, 10000000], mail_reserve: [0, 1000000], ref_friend_pct: [1, 90], ref_reward_pct: [1, 90], ref_reward_max: [0, 100000], ref_days: [1, 365] };
-  const view = () => ({ ...getSettings(), bharatpe_session: undefined, crypto_ready: pay.ready(), crypto_configured: pay.configured(), pay_url: config.PAY_URL, pay_webhook: !!config.PAY_WEBHOOK_SECRET, mail_ready: config.mailReady(), data_dir: config.DATA_DIR });
+  const view = () => ({ ...getSettings(), bharatpe_session: undefined, bharatpe_device: undefined, admin_reset: undefined, crypto_ready: pay.ready(), crypto_configured: pay.configured(), pay_url: config.PAY_URL, pay_webhook: !!config.PAY_WEBHOOK_SECRET, mail_ready: config.mailReady(), data_dir: config.DATA_DIR });
   api.get('/api/admin/settings', requireAdmin, view);
   api.put('/api/admin/settings', requireAdmin, ({ body }) => {
     if (body.upi_id !== undefined && body.upi_id !== '' && !/^[\w.\-]{2,}@[a-zA-Z]{2,}$/.test(str(body.upi_id))) fail(400, 'UPI ID sahi format mein nahi hai (jaise name@okaxis).');
