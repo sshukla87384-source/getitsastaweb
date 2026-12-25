@@ -190,7 +190,7 @@ const envList = v => String(v || '').split(',').map(Number).filter(n => n > 0);
 const RETRY = envList(process.env.MAIL_RETRY_S).length ? envList(process.env.MAIL_RETRY_S) : [60, 300, 900, 3600, 3 * 3600, 6 * 3600, 12 * 3600];
 const RETRY_FAST = envList(process.env.MAIL_RETRY_FAST_S).length ? envList(process.env.MAIL_RETRY_FAST_S) : [15, 45, 120];
 const busy = new Set();
-const newMessageId = () => `<${Date.now().toString(36)}.${require('crypto').randomBytes(10).toString('hex')}@${direct.domain() || 'localhost'}>`;
+const newMessageId = () => `<${require('crypto').randomUUID()}@${direct.domain() || 'localhost'}>`;
 
 function enqueue(a, { bulk = 0, campaignId = null } = {}) {
   const role = ROLES[a.role] ? a.role : (KINDS[a.kind]?.role || 'orders');

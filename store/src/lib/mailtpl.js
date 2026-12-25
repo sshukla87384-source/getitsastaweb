@@ -1,5 +1,6 @@
 // Email ka design: site jaisa 3D look (3D art, uthe hue card aur button), har mail client mein chalne wala HTML.
 // layout({...}) → { html, text }. Purane callers (title, intro, rows, button, footer, unsubUrl) waise hi chalte hain.
+// Dhyan: chhupa hua text (display:none, font-size 0/1px, background jaisa rang) kabhi mat daalo — spam filter isi par number kaat-te hain.
 const config = require('../config');
 const { esc } = require('./util');
 
@@ -67,7 +68,7 @@ function blockText(b) {
 
 // 6 digit ka code: uthi hui tiles
 const codeTiles = code => `<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:6px auto 10px"><tr>${String(code).split('').map(d =>
-  `<td class="digit" align="center" width="44" bgcolor="${C.tile}" style="width:44px;height:56px;background:${C.tile};border:1px solid ${C.tileEdge};border-bottom:5px solid ${C.tileEdge};border-radius:12px;color:${C.ink};font:800 28px/56px ${MONO}">${esc(d)}</td><td width="6" style="width:6px;font-size:0">&nbsp;</td>`).join('')}</tr></table>`;
+  `<td class="digit" align="center" width="44" bgcolor="${C.tile}" style="width:44px;height:56px;background:${C.tile};border:1px solid ${C.tileEdge};border-bottom:5px solid ${C.tileEdge};border-radius:12px;color:${C.ink};font:800 28px/56px ${MONO}">${esc(d)}</td><td width="6" style="width:6px"></td>`).join('')}</tr></table>`;
 
 function layout(o) {
   const s = o.settings || {};
@@ -76,7 +77,6 @@ function layout(o) {
   const art = ARTS.includes(o.art) ? o.art : 'coins';
   const hi = o.lang === 'hi' || o.lang === 'hinglish';
   const blocks = [...(o.blocks || [])];
-  const pre = esc(o.preheader || (Array.isArray(o.intro) ? o.intro[0] : String(o.intro || '')).slice(0, 140));
   const host = site.replace(/^https?:\/\//, '') || 'getitsasta.com';
   const foot = [];
   if (o.footer) foot.push(esc(o.footer));
@@ -90,7 +90,6 @@ body{margin:0;padding:0}img{border:0}
 @media only screen and (max-width:600px){.px{padding-left:20px!important;padding-right:20px!important}.hero-art{width:104px!important}.hero-art img{width:104px!important;height:78px!important}.h1{font-size:22px!important}.digit{width:38px!important;font-size:24px!important}.out{padding:18px 10px!important}}
 </style></head>
 <body style="margin:0;padding:0;background:${C.bg};-webkit-text-size-adjust:100%">
-<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:${C.bg};font-size:1px;line-height:1px">${pre}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${C.bg}" style="background:${C.bg}"><tr><td class="out" align="center" style="padding:28px 14px">
 <table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:560px">
 <tr><td style="padding:0 4px 16px">

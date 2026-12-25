@@ -59,7 +59,7 @@ const safeHeader = v => String(v ?? '').replace(/[\r\n]+/g, ' ').replace(/[^\x20
 function build(m) {
   const boundary = 'gis_' + crypto.randomBytes(12).toString('hex');
   const domain = cleanAddr(m.from.addr).split('@')[1] || 'localhost';
-  const id = m.messageId || `<${Date.now().toString(36)}.${crypto.randomBytes(10).toString('hex')}@${domain}>`;
+  const id = m.messageId || `<${crypto.randomUUID()}@${domain}>`;
   const h = [
     'From: ' + mailbox(m.from.name, m.from.addr),
     'To: ' + (m.toName ? mailbox(m.toName, m.to) : `<${cleanAddr(m.to)}>`),
