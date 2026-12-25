@@ -33,20 +33,25 @@ const OTP_TEXT = {
     from: 'Kahan se maanga gaya', foot: 'Aapne ye nahi maanga? To is mail ko ignore kar do.', why: 'Ye mail isliye aaya kyunki ye address {host} par daala gaya.',
   },
 };
-// purpose: signup | login | verify | reset. true/false ya MailError (badAddress) — mailer.sendMail jaisa
-async function sendOtp({ email, code, purpose, req }) {
-  const T = OTP_TEXT[hing(langOf(req)) ? 'hi' : 'en'], store = sget('store_name') || 'Get It Sasta';
+// OTP mail ka poora content. sendOtp aur scripts/mail-test.js dono yahi use karte hain, taaki test wahi mail ho jo customer ko jaata hai.
+function otpMail({ code, purpose, lang, device }) {
+  const T = OTP_TEXT[hing(lang) ? 'hi' : 'en'], store = sget('store_name') || 'Get It Sasta';
   const host = base().replace(/^https?:\/\//, '') || 'getitsasta.com';
   const f = t => t.replace('{store}', store).replace('{code}', code).replace('{host}', host);
   const [title, line] = T[purpose] || T.login;
-  const d = req ? describe(req) : null;
   const { html, text } = mailer.layout({
-    art: 'shield', badge: T.badge, title, intro: `${f(line)} ${T.valid}`, code, codeLabel: 'Code', preheader: `${code} — ${f(line)}`,
-    rows: d && d.kind !== 'unknown' ? [[T.from, d.label]] : [],
+    art: 'shield', badge: T.badge, title, intro: `${f(line)} ${T.valid}`, code, codeLabel: 'Code',
+    rows: device ? [[T.from, device]] : [],
     blocks: [{ type: 'note', tone: 'warn', title: T.noteT, text: f(T.note) }],
-    footer: T.foot, why: f(T.why), lang: langOf(req), lean: true,
+    footer: T.foot, why: f(T.why), lang, lean: true,
   });
-  return mailer.sendMail({ to: email, subject: f(T.subject), html, text, kind: 'otp' });
+  return { subject: f(T.subject), html, text };
+}
+// purpose: signup | login | verify | reset. true/false ya MailError (badAddress) — mailer.sendMail jaisa
+async function sendOtp({ email, code, purpose, req }) {
+  const d = req ? describe(req) : null;
+  const m = otpMail({ code, purpose, lang: langOf(req), device: d && d.kind !== 'unknown' ? d.label : '' });
+  return mailer.sendMail({ to: email, subject: m.subject, html: m.html, text: m.text, kind: 'otp' });
 }
 
 // ---------- Login ke baad: session mein device / jagah, aur mail ----------
@@ -128,4 +133,4 @@ function passwordChanged(c, req) {
   mailer.queueMail({ to: c.email, toName: c.name, subject: hi ? `${store}: password badal gaya` : `Your ${store} password was changed`, html, text, kind: 'login_alert' });
 }
 
-module.exports = { sendOtp, watch, afterLogin, welcome, passwordChanged, langOf };
+module.exports = { sendOtp, otpMail, watch, afterLogin, welcome, passwordChanged, langOf };

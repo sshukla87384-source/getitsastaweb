@@ -72,6 +72,10 @@ function build(m) {
   if (m.inReplyTo) h.push('In-Reply-To: ' + safeHeader(m.inReplyTo));
   if (m.references) h.push(fold('References: ' + safeHeader(m.references)));
   for (const [k, v] of Object.entries(m.headers || {})) if (/^[A-Za-z][A-Za-z0-9-]*$/.test(k) && v) h.push(fold(`${k}: ${safeHeader(v)}`));
+  if (m.html == null || m.html === '') {            // sirf text (bina HTML) — seedha, ek hi hissa
+    h.push('Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: quoted-printable');
+    return { raw: h.join('\r\n') + '\r\n\r\n' + qp(m.text || '').replace(/\r\n$/, '') + '\r\n', messageId: id };
+  }
   h.push(`Content-Type: multipart/alternative; boundary="${boundary}"`);
   const parts = [
     `--${boundary}`, 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: quoted-printable', '', qp(m.text || '').replace(/\r\n$/, ''),
