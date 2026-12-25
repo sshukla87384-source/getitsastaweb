@@ -380,6 +380,68 @@ CREATE INDEX IF NOT EXISTS idx_stock_free ON stock(plan_id, order_item_id);
 CREATE INDEX IF NOT EXISTS idx_items_order ON order_items(order_id);
 `);
 
+// ---- Email: bhejne ki queue (+ log), wapas aaye address, admin ka mailbox, login ki jaankari ----
+db.exec(`
+CREATE TABLE IF NOT EXISTS mail_queue (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  to_addr TEXT NOT NULL,
+  from_addr TEXT NOT NULL DEFAULT '',
+  kind TEXT NOT NULL,
+  subject TEXT NOT NULL DEFAULT '',
+  payload TEXT NOT NULL DEFAULT '',        -- JSON (html, text, headers…); bhej dene / fail hone par khaali
+  status TEXT NOT NULL DEFAULT 'queued',   -- queued | sent | failed
+  bulk INTEGER NOT NULL DEFAULT 0,         -- 1 = promotion (dheere, din ki limit mein)
+  attempts INTEGER NOT NULL DEFAULT 0,
+  next_at INTEGER NOT NULL DEFAULT 0,
+  last_error TEXT NOT NULL DEFAULT '',
+  campaign_id INTEGER,
+  created_at INTEGER NOT NULL,
+  sent_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_mailq_due ON mail_queue(status, bulk, next_at);
+CREATE INDEX IF NOT EXISTS idx_mailq_camp ON mail_queue(campaign_id) WHERE campaign_id IS NOT NULL;
+CREATE TABLE IF NOT EXISTS mail_bounces (email TEXT PRIMARY KEY, why TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS mailbox (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  dir TEXT NOT NULL DEFAULT 'in',          -- in | out
+  folder TEXT NOT NULL DEFAULT 'inbox',    -- inbox | sent | spam | trash | system
+  box TEXT NOT NULL DEFAULT '',            -- hamara kaunsa address (support, satyam…)
+  from_addr TEXT NOT NULL DEFAULT '',
+  from_name TEXT NOT NULL DEFAULT '',
+  to_addr TEXT NOT NULL DEFAULT '',
+  subject TEXT NOT NULL DEFAULT '',
+  snippet TEXT NOT NULL DEFAULT '',
+  msg_id TEXT NOT NULL DEFAULT '',
+  in_reply_to TEXT NOT NULL DEFAULT '',
+  refs TEXT NOT NULL DEFAULT '',
+  thread TEXT NOT NULL DEFAULT '',
+  seen INTEGER NOT NULL DEFAULT 0,
+  attach INTEGER NOT NULL DEFAULT 0,
+  size INTEGER NOT NULL DEFAULT 0,
+  auth TEXT NOT NULL DEFAULT '',           -- JSON: spf / dkim / dmarc ka nateeja
+  file TEXT NOT NULL DEFAULT '',           -- DATA_DIR/mailbox ke andar .eml
+  queue_id INTEGER,
+  customer_id INTEGER,
+  at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_mailbox_folder ON mailbox(folder, at);
+CREATE INDEX IF NOT EXISTS idx_mailbox_thread ON mailbox(thread);
+CREATE INDEX IF NOT EXISTS idx_mailbox_msg ON mailbox(msg_id);
+CREATE TABLE IF NOT EXISTS geo_cache (ip TEXT PRIMARY KEY, data TEXT NOT NULL, at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS login_log (id INTEGER PRIMARY KEY AUTOINCREMENT, customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE, at INTEGER NOT NULL, ip TEXT NOT NULL DEFAULT '', device TEXT NOT NULL DEFAULT '', place TEXT NOT NULL DEFAULT '', how TEXT NOT NULL DEFAULT '');
+CREATE INDEX IF NOT EXISTS idx_login_log ON login_log(customer_id, id);
+`);
+addColumn('customer_sessions', 'ip', "TEXT NOT NULL DEFAULT ''");
+addColumn('customer_sessions', 'device', "TEXT NOT NULL DEFAULT ''");      // "Samsung SM-A515F • Chrome • Android 13"
+addColumn('customer_sessions', 'place', "TEXT NOT NULL DEFAULT ''");       // "Mumbai, Maharashtra, India"
+addColumn('customer_sessions', 'how', "TEXT NOT NULL DEFAULT ''");         // password | otp | google | signup
+addColumn('customers', 'promo', 'INTEGER NOT NULL DEFAULT 1');             // offers wale mail (account → Email preferences)
+addColumn('orders', 'source', "TEXT NOT NULL DEFAULT 'web'");              // web | whatsapp (admin ne banaya)
+addColumn('orders', 'mail_full', 'INTEGER NOT NULL DEFAULT 0');               // 1 = delivery details mail mein bhi (admin ne chuna)
+addColumn('subscribers', 'bounced_at', 'TEXT');
+addColumn('campaigns', 'sender', "TEXT NOT NULL DEFAULT ''");
+addColumn('campaigns', 'audience', "TEXT NOT NULL DEFAULT ''");
+
 // ---- Default settings ----
 const DEFAULT_SETTINGS = {
   store_name: 'Get It Sasta',
@@ -420,6 +482,23 @@ const DEFAULT_SETTINGS = {
   mail_welcome: '1', mail_campaign: '1', mail_referral: '1',
   ref_on: '1', ref_friend_pct: '10', ref_reward_pct: '10', ref_reward_max: '0', ref_days: '60',   // referral: dost ko % off, refer karne wale ko reward code
   otp_login: '1',        // customer email OTP login on/off
+  // Email: apne server se (DKIM) + alag-alag address
+  mail_direct: 'auto',           // auto = DNS records sahi hote hi chalu | on | off
+  mail_inbound: '1',             // admin Mailbox (MAIL_IN_PORT set ho tab)
+  mail_bulk_day: '300',          // ek din mein kitne promotion mail (naye server ke liye kam rakho)
+  mail_id_security: 'security', mail_name_security: '',
+  mail_id_orders: 'no-reply', mail_name_orders: '',
+  mail_id_support: 'support', mail_name_support: '',
+  mail_id_admin: 'admin', mail_name_admin: '',
+  mail_id_offers: 'offers', mail_name_offers: '',
+  mail_id_ceo: 'satyam', mail_name_ceo: '',
+  mail_reply_to: '',             // Mailbox na ho to jawab is inbox par aaye
+  mail_login_alert: '1', login_alert_mode: 'all',   // all = har login | new = sirf naya device / nayi jagah
+  mail_account: '1',             // naya account: welcome mail
+  mail_details: '1',             // delivered mail mein details bhi (sirf verified email wale logged-in customer ko)
+  signup_otp: '1',               // password se naya account: pehle email OTP
+  ceo_name: 'Satyam',            // welcome mail aur CEO wale mail ke neeche naam
+  geo_lookup: '1',               // login alert mein IP se lagbhag jagah
 };
 const insSetting = db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)');
 for (const [k, v] of Object.entries(DEFAULT_SETTINGS)) insSetting.run(k, v);

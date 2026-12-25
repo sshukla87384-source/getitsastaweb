@@ -3,7 +3,7 @@ const config = require('../config');
 const { db, plain, getSettings, listProducts } = require('../db');
 const { rateLimit } = require('../http');
 const { hashPassword, verifyPassword } = require('../password');
-const { str, int, fail, isEmail, sqlNow } = require('../lib/util');
+const { str, int, fail, isEmail, sqlNow, normPhone, isPhone } = require('../lib/util');
 const contact = require('../lib/contact');
 const { startAdminSession, endAdminSession, requireAdmin, jsonOnly } = require('../lib/auth');
 const { saveImage, deleteImage } = require('../lib/images');
@@ -15,6 +15,8 @@ const pay = require('../lib/paygate');
 
 const loginLimit = rateLimit({ windowMs: 15 * 60e3, limit: 8, message: 'Bahut zyada login try. 15 minute baad try karo.' });
 const IST = "'+330 minutes'";
+
+const MAIL_ROLES = ['security', 'orders', 'support', 'admin', 'offers', 'ceo'];
 
 module.exports = api => {
   // ---------- Auth ----------
@@ -28,7 +30,8 @@ module.exports = api => {
     if (twoStep()) {
       const code = otp.issue(config.ADMIN_EMAIL, `admin:${a.id}`);
       const s = getSettings();
-      const { html, text } = layout({ storeName: s.store_name, title: `Admin login OTP: ${code}`, intro: 'Admin panel login ke liye ye code daalo. 10 minute tak chalega. Agar ye aap nahi the, to turant admin password badlo.' });
+      const { html, text } = layout({ storeName: s.store_name, art: 'shield', badge: 'Admin', title: 'Admin login ka code', code, preheader: `${code} — admin login`, intro: 'Admin panel login ke liye ye code daalo. 10 minute tak chalega.',
+        blocks: [{ type: 'note', tone: 'danger', title: 'Ye aap nahi the?', text: 'Kisi ne aapka admin password sahi daala hai. Turant admin password badlo.' }], lang: 'hinglish' });
       try { if (!(await sendMail({ to: config.ADMIN_EMAIL, subject: `${code} — admin login`, html, text, storeName: s.store_name, kind: 'admin_otp' }))) throw new Error('mail blocked'); }
       catch (e) { console.error('[admin otp]', e.message); db.prepare('DELETE FROM otps WHERE email = ?').run(config.ADMIN_EMAIL); fail(502, 'OTP email nahi gaya. Email settings check karo.'); }
       return { otp_required: true, sent_to: mask(config.ADMIN_EMAIL) };
@@ -107,6 +110,7 @@ module.exports = api => {
       month_revenue: one(`SELECT COALESCE(SUM(total),0) v FROM orders WHERE status IN ('paid','delivered') AND strftime('%Y-%m',paid_at,${IST}) = strftime('%Y-%m','now',${IST})`),
       to_verify: one("SELECT COUNT(*) v FROM orders WHERE status = 'verifying'"),
       new_messages: contact.unread(),
+      new_mail: require('../lib/inbox').unread(),
       to_deliver: one("SELECT COUNT(*) v FROM orders WHERE status = 'paid'"),
       awaiting: one("SELECT COUNT(*) v FROM orders WHERE status = 'awaiting_payment'"),
       delivered_total: one("SELECT COUNT(*) v FROM orders WHERE status = 'delivered'"),
@@ -114,7 +118,7 @@ module.exports = api => {
       series, low_stock: lowStock,
       top: db.prepare(`SELECT product_name, SUM(qty) n, SUM(price*qty) v FROM order_items oi JOIN orders o ON o.id = oi.order_id
         WHERE o.status IN ('paid','delivered') GROUP BY product_name ORDER BY v DESC LIMIT 5`).all().map(plain),
-      integrations: { crypto: pay.ready(), crypto_configured: pay.configured(), crypto_networks: pay.cachedMethods().map(m => m.label), email: config.mailReady(), email_via: config.resendReady() ? 'Resend' : config.smtpReady() ? 'SMTP' : '', admin_2fa: twoStep(), telegram: require('../lib/bots').byRole('alerts').length > 0, public_url: !!config.PUBLIC_URL },
+      integrations: { crypto: pay.ready(), crypto_configured: pay.configured(), crypto_networks: pay.cachedMethods().map(m => m.label), email: config.mailReady(), email_via: require('../lib/mailer').via(), mailbox: require('../lib/smtpin').active(), admin_2fa: twoStep(), telegram: require('../lib/bots').byRole('alerts').length > 0, public_url: !!config.PUBLIC_URL },
     };
   });
 
@@ -128,6 +132,23 @@ module.exports = api => {
     return db.prepare(`SELECT * FROM orders ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY id DESC LIMIT ${limit}`).all(...args).map(plain);
   }
   api.get('/api/admin/orders', requireAdmin, ({ query }) => orderQuery(query).map(o => orders.orderView(o, { admin: true })));
+  // Customer ne WhatsApp par order diya → admin yahan se order banata hai. Customer ko wahi mail jaate hain (payment / delivery).
+  api.post('/api/admin/orders', requireAdmin, ({ body }) => {
+    const name = str(body.name, 80), email = str(body.email, 120).toLowerCase(), phone = normPhone(body.phone);
+    if (name.length < 2) fail(400, 'Customer ka naam daalo.');
+    if (!isEmail(email)) fail(400, 'Customer ka sahi email daalo — order isi par jayega.');
+    if (!isPhone(phone)) fail(400, 'Customer ka mobile number daalo (10 digit).');
+    const items = (Array.isArray(body.items) ? body.items : []).map(i => ({ planId: int(i.plan_id ?? i.planId), qty: int(i.qty) || 1 })).filter(i => i.planId > 0);
+    if (!items.length) fail(400, 'Kam se kam ek product / plan chuno.');
+    const utr = str(body.utr, 40).replace(/\s+/g, '');
+    if (utr && db.prepare('SELECT 1 FROM orders WHERE utr = ?').get(utr)) fail(409, 'Ye UTR pehle kisi order mein lag chuka hai.');
+    const cust = db.prepare('SELECT id FROM customers WHERE email = ?').get(email);
+    const o = orders.createOrder({ customerId: cust?.id || null, name, email, phone, items, coupon: str(body.coupon, 30), lang: ['en', 'hi', 'hinglish'].includes(body.lang) ? body.lang : 'hinglish',
+      source: 'whatsapp', adminDiscount: Math.max(0, int(body.discount) || 0), mailFull: body.mail_details !== false, quiet: !!body.paid });
+    if (body.note) db.prepare('UPDATE orders SET admin_note = ? WHERE id = ?').run(str(body.note, 1000), o.id);
+    const out = body.paid ? orders.markPaid(o.id, { method: str(body.method, 30) || 'WhatsApp', utr: utr || undefined }) : orders.getOrder(o.id);
+    return orders.orderView(out, { admin: true });
+  });
   api.patch('/api/admin/orders/:id', requireAdmin, ({ params, body }) => orders.orderView(orders.adminUpdate(int(params.id), body), { admin: true }));
 
   api.get('/api/admin/orders.csv', requireAdmin, ({ query, ctx }) => {
@@ -283,15 +304,31 @@ module.exports = api => {
   const KEYS = ['store_name', 'tagline', 'announcement', 'upi_id', 'upi_name', 'upi_label', 'whatsapp', 'support_email', 'business_name', 'business_address', 'grievance_officer', 'gstin', 'google_client_id', 'upi_qr', 'pay_upi', 'pay_crypto', 'otp_login', 'usdt_inr_rate', 'bharatpe_auto', 'upi_unique', 'currencies_on', 'default_lang',
     'newsletter_on', 'newsletter_pct', 'newsletter_max_off', 'newsletter_delay', 'newsletter_days', 'mail_year_cap', 'mail_reserve',
     'mail_otp', 'mail_admin_otp', 'mail_order_placed', 'mail_order_paid', 'mail_order_delivered', 'mail_welcome', 'mail_campaign', 'mail_referral', 'mail_contact',
-    'ref_on', 'ref_friend_pct', 'ref_reward_pct', 'ref_reward_max', 'ref_days'];
-  const BOOL = new Set(['pay_upi', 'pay_crypto', 'otp_login', 'bharatpe_auto', 'upi_unique', 'newsletter_on', 'mail_otp', 'mail_admin_otp', 'mail_order_placed', 'mail_order_paid', 'mail_order_delivered', 'mail_welcome', 'mail_campaign', 'mail_referral', 'mail_contact', 'ref_on']);
-  const NUMS = { newsletter_pct: [1, 90], newsletter_max_off: [0, 100000], newsletter_delay: [3, 600], newsletter_days: [1, 365], mail_year_cap: [100, 10000000], mail_reserve: [0, 1000000], ref_friend_pct: [1, 90], ref_reward_pct: [1, 90], ref_reward_max: [0, 100000], ref_days: [1, 365] };
+    'ref_on', 'ref_friend_pct', 'ref_reward_pct', 'ref_reward_max', 'ref_days',
+    'mail_direct', 'mail_inbound', 'mail_bulk_day', 'mail_reply_to', 'mail_login_alert', 'login_alert_mode', 'mail_account', 'mail_details', 'signup_otp', 'ceo_name', 'geo_lookup', 'mail_alias_domains',
+    ...MAIL_ROLES.flatMap(r => ['mail_id_' + r, 'mail_name_' + r])];
+  const BOOL = new Set(['mail_inbound', 'mail_login_alert', 'mail_account', 'mail_details', 'signup_otp', 'geo_lookup', 'pay_upi', 'pay_crypto', 'otp_login', 'bharatpe_auto', 'upi_unique', 'newsletter_on', 'mail_otp', 'mail_admin_otp', 'mail_order_placed', 'mail_order_paid', 'mail_order_delivered', 'mail_welcome', 'mail_campaign', 'mail_referral', 'mail_contact', 'ref_on']);
+  const NUMS = { newsletter_pct: [1, 90], newsletter_max_off: [0, 100000], newsletter_delay: [3, 600], newsletter_days: [1, 365], mail_year_cap: [100, 10000000], mail_reserve: [0, 1000000], mail_bulk_day: [10, 100000], ref_friend_pct: [1, 90], ref_reward_pct: [1, 90], ref_reward_max: [0, 100000], ref_days: [1, 365] };
   const view = () => ({ ...getSettings(), bharatpe_session: undefined, bharatpe_device: undefined, admin_reset: undefined, crypto_ready: pay.ready(), crypto_configured: pay.configured(), pay_url: config.PAY_URL, pay_webhook: !!config.PAY_WEBHOOK_SECRET, mail_ready: config.mailReady(), data_dir: config.DATA_DIR });
   api.get('/api/admin/settings', requireAdmin, view);
   api.put('/api/admin/settings', requireAdmin, ({ body }) => {
     if (body.upi_id !== undefined && body.upi_id !== '' && !/^[\w.\-]{2,}@[a-zA-Z]{2,}$/.test(str(body.upi_id))) fail(400, 'UPI ID sahi format mein nahi hai (jaise name@okaxis).');
     if (body.whatsapp !== undefined && !/^\d{10,13}$/.test(str(body.whatsapp))) fail(400, 'WhatsApp number country code ke saath sirf digits mein likho (jaise 919876543210).');
     if (body.support_email !== undefined && body.support_email !== '' && !isEmail(str(body.support_email))) fail(400, 'Support email sahi nahi hai.');
+    if (body.mail_reply_to !== undefined && body.mail_reply_to !== '' && !isEmail(str(body.mail_reply_to))) fail(400, 'Jawab wala email sahi nahi hai.');
+    if (body.mail_direct !== undefined && !['auto', 'on', 'off'].includes(body.mail_direct)) fail(400, 'mail_direct: auto, on ya off.');
+    if (body.login_alert_mode !== undefined && !['all', 'new'].includes(body.login_alert_mode)) fail(400, 'login_alert_mode: all ya new.');
+    if (body.mail_alias_domains !== undefined && !/^([a-z0-9.-]+\.[a-z]{2,}([\s,]+|$))*$/i.test(str(body.mail_alias_domains, 300))) fail(400, 'Alias domains comma se alag likho (jaise getitsasta.org).');
+    {
+      const locals = MAIL_ROLES.map(r => str(body['mail_id_' + r] ?? getSettings()['mail_id_' + r], 40).toLowerCase());
+      for (const r of MAIL_ROLES) {
+        const v = body['mail_id_' + r];
+        if (v !== undefined && !/^[a-z0-9][a-z0-9._-]{0,39}$/.test(str(v, 60).toLowerCase())) fail(400, `Address "${str(v, 60)}" nahi chalega — sirf a-z, 0-9, dot, dash (@ ke pehle wala hissa).`);
+        if (v !== undefined) body['mail_id_' + r] = str(v, 60).toLowerCase();
+      }
+      if (new Set(locals).size !== locals.length && MAIL_ROLES.some(r => body['mail_id_' + r] !== undefined)) fail(400, 'Har kaam ke liye alag address rakho (do jagah ek hi address hai).');
+      if (locals.some(l => ['bounces', 'postmaster', 'abuse'].includes(l))) fail(400, 'bounces / postmaster / abuse system ke liye rakhe gaye hain, koi aur naam chuno.');
+    }
     if (body.google_client_id !== undefined && body.google_client_id !== '' && !/^[\w-]+\.apps\.googleusercontent\.com$/.test(str(body.google_client_id, 200))) fail(400, 'Google Client ID aisi dikhti hai: 1234-abc.apps.googleusercontent.com (Client secret nahi).');
     if (body.upi_qr !== undefined && body.upi_qr !== '' && !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(body.upi_qr)) fail(400, 'QR image PNG, JPG ya WEBP honi chahiye.');
     for (const [k, [lo, hi]] of Object.entries(NUMS)) if (body[k] !== undefined && !(Number(body[k]) >= lo && Number(body[k]) <= hi)) fail(400, `${k} ${lo} se ${hi} ke beech hona chahiye.`);
@@ -309,6 +346,31 @@ module.exports = api => {
   // ---------- Currency ----------
   api.get('/api/admin/fx', requireAdmin, () => ({ ...require('../lib/fx').publicInfo(), all: Object.keys(require('../lib/fx').CURRENCIES) }));
   api.post('/api/admin/fx/refresh', requireAdmin, async () => { const r = await require('../lib/fx').refresh(); if (!r) fail(502, 'Rates abhi update nahi hue (internet / API). Purane rates chal rahe hain.'); return require('../lib/fx').publicInfo(); });
+
+  // ---------- Emails: setup (DNS records), address, log ----------
+  api.get('/api/admin/mail/setup', requireAdmin, async ({ query }) => {
+    const direct = require('../lib/direct'), m = require('../lib/mailer');
+    const v = await direct.check(query.get('fresh') === '1');
+    return { ...v, via: m.via(), ready: m.ready(), other_transport: config.resendReady() ? 'Resend' : config.smtpReady() ? 'SMTP' : '', identities: m.identities(), inbound: require('../lib/smtpin').status(), stats: m.stats() };
+  });
+  api.get('/api/admin/mail/log', requireAdmin, ({ query }) => ({ rows: require('../lib/mailer').log({ q: query.get('q') || '', limit: int(query.get('limit')) || 80 }), stats: require('../lib/mailer').stats() }));
+
+  // ---------- Mailbox: aaye hue mail, jawab, naya mail ----------
+  const inbox = require('../lib/inbox');
+  const sendLimit = rateLimit({ windowMs: 60 * 60e3, limit: 120, message: 'Ek ghante mein bahut mail bhej diye. Thodi der baad try karo.' });
+  api.get('/api/admin/mailbox', requireAdmin, ({ query }) => inbox.list({ folder: query.get('folder') || 'inbox', box: query.get('box') || '', q: query.get('q') || '', before: int(query.get('before')) || 0 }));
+  api.post('/api/admin/mailbox/empty-trash', requireAdmin, () => inbox.emptyTrash());
+  api.post('/api/admin/mail/send', requireAdmin, sendLimit, ({ body }) => inbox.compose(body));
+  api.get('/api/admin/mailbox/:id', requireAdmin, ({ params }) => inbox.get(params.id));
+  // HTML roop: band dabbe (sandbox) mein — script nahi chalti; bahar ki tasveerein tabhi jab admin "tasveerein dikhao" dabaye
+  api.get('/api/admin/mailbox/:id/html', requireAdmin, ({ params, query, ctx }) => {
+    ctx.raw = { type: 'text/html; charset=utf-8', inline: true, data: Buffer.from(inbox.html(params.id), 'utf8'), headers: {
+      'Content-Security-Policy': `sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:${query.get('images') === '1' ? ' https:' : ''}; frame-ancestors 'self'`,
+      'X-Frame-Options': 'SAMEORIGIN', 'Referrer-Policy': 'no-referrer' } };
+  });
+  api.get('/api/admin/mailbox/:id/attachment/:n', requireAdmin, ({ params, ctx }) => { const a = inbox.attachment(params.id, params.n); ctx.raw = { type: 'application/octet-stream', name: a.name, data: a.data }; });
+  api.patch('/api/admin/mailbox/:id', requireAdmin, ({ params, body }) => inbox.update(params.id, body));
+  api.delete('/api/admin/mailbox/:id', requireAdmin, ({ params }) => inbox.remove(params.id));
 
   // ---------- Emails (budget + ON/OFF) ----------
   api.get('/api/admin/mail', requireAdmin, () => {
@@ -411,9 +473,16 @@ module.exports = api => {
   api.get('/api/admin/chats', requireAdmin, () => ({ status: require('../lib/support').status(), chats: require('../lib/support').adminList() }));
   api.get('/api/admin/referrals', requireAdmin, () => require('../lib/referral').adminList());
   const nl = require('../lib/newsletter');
-  api.get('/api/admin/newsletter', requireAdmin, ({ query }) => ({ ...nl.stats(), subscribers: nl.list(query.get('q') || ''), campaigns: nl.campaigns() }));
+  api.get('/api/admin/newsletter', requireAdmin, ({ query }) => ({ ...nl.stats(), audiences: nl.audienceCounts(), senders: ['offers', 'support', 'ceo'].map(r => require('../lib/mailer').identity(r)),
+    subscribers: nl.list(query.get('q') || ''), campaigns: nl.campaigns() }));
   api.get('/api/admin/newsletter/export', requireAdmin, ({ ctx }) => { ctx.raw = { type: 'text/csv; charset=utf-8', name: `subscribers-${new Date().toISOString().slice(0, 10)}.csv`, data: Buffer.from(nl.csv()) }; });
-  api.post('/api/admin/newsletter/campaign', requireAdmin, async ({ body }) => nl.campaign(body));
+  // preview: HTML yaad rakho, phir /api/admin/mail/preview se band dabbe (sandbox iframe) mein dikhao
+  let lastPreview = '';
+  api.post('/api/admin/newsletter/campaign', requireAdmin, async ({ body }) => { const r = await nl.campaign(body); if (r.preview) { lastPreview = r.html; return { preview: true, subject: r.subject }; } return r; });
+  api.get('/api/admin/mail/preview', requireAdmin, ({ ctx }) => {
+    ctx.raw = { type: 'text/html; charset=utf-8', inline: true, data: Buffer.from(lastPreview || '<p>Preview nahi bana.</p>', 'utf8'), headers: {
+      'Content-Security-Policy': "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src 'self' https: data:; frame-ancestors 'self'", 'X-Frame-Options': 'SAMEORIGIN' } };
+  });
   api.post('/api/admin/newsletter/:id/unsubscribe', requireAdmin, ({ params }) => { db.prepare("UPDATE subscribers SET status='unsubscribed', unsub_at=datetime('now') WHERE id = ?").run(int(params.id)); return { ok: true }; });
 
   // ---------- BharatPe UPI auto-verify (unofficial) ----------
@@ -449,12 +518,14 @@ module.exports = api => {
   });
 
   api.post('/api/admin/test-email', requireAdmin, async ({ body }) => {
-    if (!config.mailReady()) fail(400, 'Email set nahi hai. RESEND_API_KEY + MAIL_FROM (ya SMTP) environment variables daalo.');
+    if (!config.mailReady()) fail(400, 'Email abhi chalu nahi hai. Settings → Emails mein DNS records dekho (sab hare hone chahiye).');
     const to = str(body.to, 120) || getSettings().support_email;
     if (!isEmail(to)) fail(400, 'Sahi email daalo.');
     const s = getSettings();
-    const { html, text } = layout({ storeName: s.store_name, title: 'Test email ✓', intro: 'Aapke store se emails sahi se ja rahe hain.' });
-    try { await sendMail({ to, subject: 'Test email — ' + s.store_name, html, text, storeName: s.store_name, kind: 'test' }); }
+    const m = require('../lib/mailer');
+    const { html, text } = layout({ storeName: s.store_name, art: 'bolt', badge: 'Test', title: 'Test email pahunch gaya', intro: ['Aapke store se emails sahi se ja rahe hain.', `Bhejne ka tareeka: ${m.via()}.`], lang: 'hinglish',
+      rows: [['Bheja gaya', new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }) + ' IST'], ['Kis address se', m.identity(['security', 'orders', 'support', 'admin', 'offers', 'ceo'].includes(body.role) ? body.role : 'support').addr]] });
+    try { if (!(await sendMail({ to, subject: 'Test email — ' + s.store_name, html, text, kind: 'test', role: body.role }))) throw new Error('email abhi chalu nahi'); }
     catch (e) { fail(502, 'Email nahi gaya: ' + e.message); }
     return { ok: true, to };
   });

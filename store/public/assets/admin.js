@@ -1,7 +1,7 @@
 (() => {
   const { $, $$, inr, esc, api, toast, copy, paint, tile, fmtTime, fmtDate, icons } = GIS;
   const STATUS = { awaiting_payment: 'Payment baaki', verifying: 'Verify karo', paid: 'Deliver karo', delivered: 'Delivered', cancelled: 'Cancelled' };
-  const TABS = ['dash', 'orders', 'messages', 'products', 'customers', 'coupons', 'newsletter', 'referrals', 'integrations', 'settings'];
+  const TABS = ['dash', 'orders', 'messages', 'mailbox', 'products', 'customers', 'coupons', 'newsletter', 'referrals', 'integrations', 'settings'];
   let tab = 'dash', orderFilter = 'verifying', orderQ = '', orders = [], products = [], coupons = [], settings = {};
 
   $$('[data-close-drawer]').forEach(b => { b.innerHTML = icons.x; });
@@ -49,7 +49,7 @@
   $$('[data-refresh]').forEach(b => { b.onclick = () => { refresh(); toast('Refresh ho gaya'); }; });
   function refresh() {
     loadStats();
-    ({ orders: loadOrders, messages: loadMessages, products: loadProducts, customers: loadCustomers, coupons: loadCoupons, newsletter: loadNewsletter, referrals: loadReferrals, integrations: () => GIS.adminInt?.load(), settings: loadSettings})[tab]?.();
+    ({ orders: loadOrders, messages: loadMessages, mailbox: () => GIS.adminMail?.loadMailbox(), products: loadProducts, customers: loadCustomers, coupons: loadCoupons, newsletter: loadNewsletter, referrals: loadReferrals, integrations: () => GIS.adminInt?.load(), settings: loadSettings})[tab]?.();
   }
 
   // ---------- Drawers ----------
@@ -67,11 +67,13 @@
     let s; try { s = await call('/api/admin/stats'); } catch { return; }
     const nv = $('#navVerify'); nv.textContent = s.to_verify + s.to_deliver; nv.hidden = !(s.to_verify + s.to_deliver);
     const nm = $('#navMsg'); nm.textContent = s.new_messages; nm.hidden = !s.new_messages;
+    const nl = $('#navMail'); nl.textContent = s.new_mail; nl.hidden = !s.new_mail;
     if (tab !== 'dash') return;
     const i = s.integrations, todo = [];
     if (!i.crypto_configured) todo.push('Crypto ke liye <b>Get It Sasta Pay</b> app chalao aur <b>PAY_URL</b>, <b>PAY_API_KEY</b>, <b>PAY_WEBHOOK_SECRET</b> daalo');
-    if (!i.email) todo.push('OTP login aur customer emails ke liye <b>RESEND_API_KEY</b> + <b>MAIL_FROM</b> daalo');
-    else if (!i.admin_2fa) todo.push('Admin login par OTP (2-step) ke liye <b>ADMIN_EMAIL</b> daalo');
+    if (!i.email) todo.push('Emails abhi band hain: <b>Settings → Email setup</b> mein DNS records dekho (SPF + DKIM hare hone chahiye)');
+    else if (!i.mailbox) todo.push('Mailbox (aane wale mail) abhi band hai: <b>Settings → Email setup</b> mein MX record aur server ka mail port dekho');
+    if (i.email && !i.admin_2fa) todo.push('Admin login par OTP (2-step) ke liye <b>ADMIN_EMAIL</b> daalo');
     if (!i.public_url) todo.push('<b>PUBLIC_URL</b> = https://getitsasta.com daalo (email links ke liye)');
     $('#setupBanner').innerHTML = todo.length ? `<div class="setup"><strong>Setup baaki hai</strong><ul>${todo.map(t => `<li>${t}</li>`).join('')}</ul><small class="muted">hPanel → Websites → Node.js app → Environment variables. Phir Redeploy.</small></div>` : '';
     $('#kpis').innerHTML = `
@@ -128,7 +130,7 @@
       <p class="msg-text">${esc(m.message)}</p>
       <div class="row-gap">
         ${m.phone ? `<a class="btn btn-wa" href="https://wa.me/${waNum(m.phone)}?text=${hello}" target="_blank" rel="noopener">WhatsApp ${esc(m.phone)}</a>` : ''}
-        ${m.email ? `<a class="btn btn-ghost" href="mailto:${encodeURIComponent(m.email).replace('%40', '@')}?subject=${encodeURIComponent('Get It Sasta — ' + m.ticket)}">${esc(m.email)}</a>` : ''}
+        ${m.email ? `<button class="btn btn-ghost" type="button" data-mail-to="${esc(m.email)}" data-mail-name="${esc(m.name)}" data-mail-subject="${esc('Re: aapka message ' + m.ticket)}">Email se jawab • ${esc(m.email)}</button>` : ''}
         ${m.order_code ? `<button class="btn btn-ghost" type="button" data-order="${esc(m.order_code)}">Order ${esc(m.order_code)} dekho</button>` : ''}
       </div>
       <details class="msg-note"><summary>Private note${m.admin_note ? ' •' : ''}</summary><textarea rows="2" maxlength="1000" aria-label="Private note">${esc(m.admin_note)}</textarea><button class="btn btn-ghost" type="button" data-save-note>Note save karo</button></details>
@@ -197,7 +199,7 @@
       <dl class="kv">
         <dt>Customer</dt><dd>${esc(o.name)} ${o.customer_id ? '<span class="mini-auto">account</span>' : ''}</dd>
         <dt>Phone</dt><dd class="mono">${esc(o.phone)}</dd>
-        <dt>Email</dt><dd>${esc(o.email)}</dd>
+        <dt>Email</dt><dd>${esc(o.email)} <button class="link" type="button" data-mail-to="${esc(o.email)}" data-mail-name="${esc(o.name)}" data-mail-subject="${esc('Order ' + o.code)}">mail likho</button></dd>
         <dt>Amount</dt><dd class="mono"><strong>${inr(o.total)}</strong>${o.discount ? ` <span class="muted">(${inr(o.subtotal)} − ${inr(o.discount)} ${esc(o.coupon_code)})</span>` : ''}${o.pay_amount ? ` <span class="muted">• UPI ka unique amount ₹${Number(o.pay_amount).toFixed(2)}</span>` : ''}</dd>
         <dt>Payment</dt><dd class="mono">${o.pay_method === 'crypto' ? `Crypto ${esc(o.crypto_amount)} ${o.gw_ref ? '• ' + esc(o.gw_ref) : '(pending)'}` : o.utr ? `UPI UTR ${esc(o.utr)} <button class="link" id="cpUtr" type="button">copy</button>` : '—'}</dd>
         <dt>Bana</dt><dd>${fmtTime(o.created_at)}</dd>
@@ -407,12 +409,12 @@
   async function loadCustomers() {
     let list; try { list = await call(`/api/admin/customers?q=${encodeURIComponent($('#cq').value.trim())}`); } catch (e) { toast(e.message); return; }
     $('#custTbl tbody').innerHTML = list.length ? list.map(c => `<tr data-email="${esc(c.email)}" tabindex="0">
-      <td><strong>${esc(c.name)}</strong><small>${esc(c.email)}</small></td><td class="mono">${esc(c.phone || '—')}</td>
+      <td><strong>${esc(c.name)}</strong><small>${esc(c.email)}</small><button class="link" type="button" data-mail-to="${esc(c.email)}" data-mail-name="${esc(c.name)}">mail likho</button></td><td class="mono">${esc(c.phone || '—')}</td>
       <td class="r mono">${c.orders}</td><td class="r mono">${inr(c.spent)}</td>
       <td class="muted">${fmtDate(c.created_at)}</td><td class="muted">${c.last_login ? fmtTime(c.last_login) : '—'}</td></tr>`).join('')
       : '<tr class="empty-row"><td colspan="6">Abhi koi customer account nahi.</td></tr>';
   }
-  $('#custTbl tbody').addEventListener('click', e => { const r = e.target.closest('tr[data-email]'); if (r) { orderFilter = ''; orderQ = r.dataset.email; $('#oq').value = orderQ; go('orders'); } });
+  $('#custTbl tbody').addEventListener('click', e => { if (e.target.closest('[data-mail-to]')) return; const r = e.target.closest('tr[data-email]'); if (r) { orderFilter = ''; orderQ = r.dataset.email; $('#oq').value = orderQ; go('orders'); } });
 
   // ---------- Coupons ----------
   async function loadCoupons() {
@@ -465,6 +467,7 @@
     $('#s_pay_crypto').checked = settings.pay_crypto === '1';
     $('#s_bharatpe_auto').checked = settings.bharatpe_auto === '1'; $('#s_upi_unique').checked = settings.upi_unique === '1';
     loadBharatpe();
+    GIS.adminMail?.loadSetup(settings);
     $('#s_usdt_inr_rate').value = settings.usdt_inr_rate || '';
     renderPayConn();
     const st = await call('/api/admin/stats').catch(() => null);
@@ -472,7 +475,8 @@
     const row = (ok, name, hint) => `<li class="${ok ? 'ok' : 'no'}"><span class="dot"></span><div><strong>${name}</strong><small>${ok ? 'Connected' : hint}</small></div></li>`;
     $('#integr').innerHTML = [
       row(i.crypto_configured, 'Crypto (Get It Sasta Pay)', 'PAY_URL + PAY_API_KEY + PAY_WEBHOOK_SECRET daalo'),
-      row(i.email, `Emails + OTP${i.email_via ? ' (' + i.email_via + ')' : ''}`, 'RESEND_API_KEY + MAIL_FROM daalo'),
+      row(i.email, `Emails + OTP${i.email_via ? ' (' + i.email_via + ')' : ''}`, 'Neeche "Email setup" mein DNS records poore karo'),
+      row(i.mailbox, 'Mailbox (aane wale mail)', 'MX record + server ka mail port (Email setup dekho)'),
       row(i.admin_2fa, 'Admin 2-step OTP', 'ADMIN_EMAIL daalo (email chalu hona chahiye)'),
       row(i.telegram, 'Telegram order alerts', 'TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID (optional)'),
       row(i.public_url, 'Site URL', 'PUBLIC_URL daalo'),
@@ -568,17 +572,18 @@
     for (const k of NL_KEYS) $('#s_' + k).value = settings[k] || '';
     const n = x => Number(x).toLocaleString('en-IN');
     $('#nlKpis').innerHTML = `
-      <div class="kpi"><span class="l">Active subscribers</span><span class="v">${n(d.active)}</span><span class="s">${n(d.week)} is hafte</span></div>
+      <div class="kpi"><span class="l">Offers wali list</span><span class="v">${n(d.active)}</span><span class="s">${n(d.from_account || 0)} account se • ${n(d.week)} is hafte</span></div>
       <div class="kpi"><span class="l">Welcome code use hue</span><span class="v">${n(d.coupons_used)}</span><span class="s">pehle order par</span></div>
-      <div class="kpi"><span class="l">Unsubscribed</span><span class="v">${n(d.unsubscribed)}</span><span class="s">inko mail nahi jaata</span></div>
-      <div class="kpi ${d.can_send.ok ? '' : 'alert'}"><span class="l">Newsletter mail bache</span><span class="v">${n(d.budget.marketing_left)}</span><span class="s">${d.can_send.ok ? 'is saal' : d.can_send.why === 'off' ? 'Settings mein OFF hai' : 'limit khatam'}</span></div>`;
-    $('#campBudget').innerHTML = `Ek baar bhejne par <b>${n(d.active)}</b> mail lagenge • newsletter ke liye bache <b>${n(d.budget.marketing_left)}</b>.${d.can_send.ok ? '' : ' <b class="err">Abhi nahi bhej sakte (Settings → Emails).</b>'}`;
+      <div class="kpi"><span class="l">Unsubscribed</span><span class="v">${n(d.unsubscribed)}</span><span class="s">${d.bounced ? n(d.bounced) + ' address galat nikle • ' : ''}inko mail nahi jaata</span></div>
+      <div class="kpi ${d.can_send.ok ? '' : 'alert'}"><span class="l">Promotion mail bache</span><span class="v">${n(d.budget.marketing_left)}</span><span class="s">${d.can_send.ok ? 'is saal' : d.can_send.why === 'off' ? 'Settings mein OFF hai' : 'limit khatam'}</span></div>`;
+    $('#campBudget').innerHTML = `Is saal promotion ke liye bache <b>${n(d.budget.marketing_left)}</b> mail.${d.can_send.ok ? '' : ' <b class="err">Abhi nahi bhej sakte (Settings → Emails).</b>'}`;
+    GIS.adminMail?.fillCampaign(d);
     $('#subTbl tbody').innerHTML = d.subscribers.length ? d.subscribers.map(x => `<tr>
-      <td>${esc(x.email)}${x.status !== 'active' ? ' <span class="st off">Unsub</span>' : ''}<br><small class="muted">${fmtDate(x.created_at)}${x.lang ? ' • ' + esc(x.lang) : ''}${x.country ? ' • ' + esc(x.country) : ''}</small></td>
+      <td>${esc(x.email)}${x.status === 'bounced' ? ' <span class="st off">Galat address</span>' : x.status !== 'active' ? ' <span class="st off">Unsub</span>' : ''}${x.source === 'account' ? ' <span class="mini-auto">account</span>' : ''}<br><small class="muted">${fmtDate(x.created_at)}${x.lang ? ' • ' + esc(x.lang) : ''}${x.country ? ' • ' + esc(x.country) : ''}</small></td>
       <td class="mono small">${x.coupon_code ? esc(x.coupon_code) + (x.coupon_used ? ' ✓ used' : '') : '—'}</td>
       <td>${x.status === 'active' ? `<button class="link danger-link" data-unsub="${x.id}">Hatao</button>` : ''}</td></tr>`).join('')
       : '<tr class="empty-row"><td colspan="3">Abhi koi subscriber nahi. Store par popup ON hai to aane lagenge.</td></tr>';
-    $('#campList').innerHTML = d.campaigns.length ? d.campaigns.map(c => `<li><strong>${esc(c.subject)}</strong><span class="mono small">${c.status === 'done' ? `${c.sent}/${c.recipients}` : c.status === 'failed' ? 'fail' : 'bhej rahe…'}</span><small>${fmtTime(c.created_at)}${c.failed ? ` • ${c.failed} fail` : ''}</small></li>`).join('') : '<li class="muted">Abhi tak koi nahi.</li>';
+    $('#campList').innerHTML = d.campaigns.length ? d.campaigns.map(c => `<li><strong>${esc(c.subject)}</strong><span class="mono small">${c.status === 'done' ? `${c.sent}/${c.recipients}` : c.status === 'failed' ? 'fail' : `bhej rahe… ${c.sent}/${c.recipients}`}</span><small>${fmtTime(c.created_at)}${c.failed ? ` • ${c.failed} fail` : ''}</small></li>`).join('') : '<li class="muted">Abhi tak koi nahi.</li>';
     const sel = $('#campProduct'), cur = sel.value;
     if (!products.length) products = await call('/api/admin/products').catch(() => []);
     sel.innerHTML = '<option value="">— Apna message likhna hai —</option>' + products.filter(p => p.active).map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('');
@@ -594,17 +599,18 @@
     const body = Object.fromEntries(NL_KEYS.map(k => [k, $('#s_' + k).value || '0'])); body.newsletter_on = $('#s_newsletter_on').checked;
     try { settings = await call('/api/admin/settings', { method: 'PUT', body }); toast('Newsletter settings save ho gayi'); } catch (ex) { toast(ex.message); }
   };
-  const campBody = () => ({ product_id: $('#campProduct').value || undefined, subject: $('#campSubject').value, title: $('#campTitle').value, intro: $('#campIntro').value, button_label: $('#campBtnLabel').value, button_url: $('#campBtnUrl').value });
+  const campBody = () => ({ product_id: $('#campProduct').value || undefined, subject: $('#campSubject').value, title: $('#campTitle').value, intro: $('#campIntro').value, button_label: $('#campBtnLabel').value, button_url: $('#campBtnUrl').value,
+    audience: $('#campAudience').value || 'all', sender: $('#campSender').value || 'offers', badge: $('#campBadge').value, art: $('#campArt').value, coupon: $('#campCoupon').value, coupon_text: $('#campCouponText').value });
   $('#campTestBtn').onclick = async () => {
     showErr($('#campErr'));
-    try { const r = await call('/api/admin/newsletter/campaign', { method: 'POST', body: { ...campBody(), test_to: $('#campTest').value } }); toast(r.sent ? 'Test mail bheja' : 'Test mail nahi gaya'); loadNewsletter(); } catch (ex) { showErr($('#campErr'), ex.message); }
+    try { const r = await call('/api/admin/newsletter/campaign', { method: 'POST', body: { ...campBody(), test_to: $('#campTest').value } }); toast(r.sent ? 'Test mail bheja' : 'Test mail nahi gaya' + (r.error ? ': ' + r.error : '')); loadNewsletter(); } catch (ex) { showErr($('#campErr'), ex.message); }
   };
   $('#campForm').onsubmit = async e => {
     e.preventDefault(); showErr($('#campErr'));
     const b = $('#campSend');
-    if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Pakka? Dobara dabao — sabko jayega'; setTimeout(() => { b.dataset.sure = ''; b.textContent = 'Sab subscribers ko bhejo'; }, 6000); return; }
-    b.dataset.sure = ''; b.textContent = 'Sab subscribers ko bhejo'; b.disabled = true;
-    try { const r = await call('/api/admin/newsletter/campaign', { method: 'POST', body: campBody() }); toast(`${r.recipients} subscribers ko bhej rahe hain`); loadNewsletter(); } catch (ex) { showErr($('#campErr'), ex.message); }
+    if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Pakka? Dobara dabao — sabko jayega'; setTimeout(() => { b.dataset.sure = ''; b.textContent = 'Sabko bhejo'; }, 6000); return; }
+    b.dataset.sure = ''; b.textContent = 'Sabko bhejo'; b.disabled = true;
+    try { const r = await call('/api/admin/newsletter/campaign', { method: 'POST', body: campBody() }); toast(`${r.queued} logon ko bhej rahe hain${r.skipped ? ` (${r.skipped} galat address chhode)` : ''}`); loadNewsletter(); } catch (ex) { showErr($('#campErr'), ex.message); }
     b.disabled = false;
   };
   // ---------- BharatPe ----------
@@ -672,7 +678,7 @@
   $('#qrRemove').onclick = async () => { try { settings = await call('/api/admin/settings', { method: 'PUT', body: { upi_qr: '' } }); renderQr(); toast('QR hata diya'); } catch (ex) { toast(ex.message); } };
   $('#mailForm').onsubmit = async e => {
     e.preventDefault();
-    try { const r = await call('/api/admin/test-email', { method: 'POST', body: { to: $('#testTo').value } }); toast(`Test email ${r.to} par bheja`); } catch (ex) { toast(ex.message); }
+    try { const r = await call('/api/admin/test-email', { method: 'POST', body: { to: $('#testTo').value, role: $('#testRole').value || 'support' } }); toast(`Test email ${r.to} par bheja`); GIS.adminMail?.loadLog(); } catch (ex) { toast(ex.message); }
   };
   $('#pwForm').onsubmit = async e => {
     e.preventDefault(); showErr($('#pwErr'));
@@ -683,6 +689,6 @@
   $('#adminLogoutAll').onclick = async () => { try { await call('/api/admin/logout-all', { method: 'POST', body: {} }); toast('Baaki devices se logout ho gaya'); } catch (ex) { toast(ex.message); } };
 
   setInterval(() => { if (!document.hidden && !$('#app').hidden) { loadStats(); if (tab === 'orders' && $('#orderDrawer').hidden) loadOrders(); if (tab === 'messages') loadMessages(); } }, 45000);
-  GIS.admin = { call, drawer, showErr, loadProducts: () => loadProducts(), get products() { return products; } };
+  GIS.admin = { call, drawer, showErr, go, loadStats, loadOrders: () => loadOrders(), openOrder: code => { orderFilter = ''; orderQ = code; $('#oq').value = code; go('orders'); }, loadProducts: () => loadProducts(), get products() { return products; }, get settings() { return settings; }, get tab() { return tab; } };
   boot();
 })();

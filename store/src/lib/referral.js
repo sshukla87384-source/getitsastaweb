@@ -62,12 +62,13 @@ async function reward(order) {
   notifyTelegram(`🎁 Referral: ${owner.email} ke dost (${friend}) ne ${order.code} kharida → reward ${code} (${pct}% off)`);
   const first = String(owner.name || '').split(' ')[0];
   const { html, text } = layout({
-    storeName: s.store_name,
-    title: `${first ? first + ', here is' : 'Here is'} your ${pct}% off reward 🎁`,
-    intro: `A friend just ordered using your referral. Use ${code} on your next order for ${pct}% off${Number(s.ref_reward_max) ? ` (up to ₹${s.ref_reward_max})` : ''} — valid for ${days} days, only for your email. Invite more friends, earn more rewards!`,
+    storeName: s.store_name, art: 'gift', badge: 'Referral reward',
+    title: `${first ? first + ', here is' : 'Here is'} your ${pct}% off reward`,
+    intro: `A friend just ordered using your referral. Use the code below on your next order for ${pct}% off${Number(s.ref_reward_max) ? ` (up to ₹${s.ref_reward_max})` : ''}. Invite more friends, earn more rewards!`,
+    blocks: [{ type: 'coupon', label: 'Your reward code', code, text: `Valid for ${days} days • only for your email` }],
     button: { label: 'Shop now', url: baseUrl() + '/#shop' },
   });
-  sendMail({ to: owner.email, subject: `🎁 Your ${pct}% off reward — ${code}`, html, text, storeName: s.store_name, kind: 'referral' }).catch(e => console.error('[referral mail]', e.message));
+  sendMail({ to: owner.email, toName: owner.name, subject: `Your ${pct}% off reward — ${code}`, html, text, kind: 'referral' }).catch(e => console.error('[referral mail]', e.message));
   return code;
 }
 

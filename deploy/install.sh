@@ -622,10 +622,15 @@ PAY_URL=$pay_url
 PAY_API_KEY=
 PAY_WEBHOOK_SECRET=
 
-# ---- Emails + OTP login: Resend ----
+# ---- Emails: apne hi server se (DKIM signature) ----
+# Admin → Settings → Email setup mein DNS records (SPF, DKIM, DMARC, MX) dikhte hain; wo DNS mein jodte hi mail chalu.
+# Resend se bhejna ho to RESEND_API_KEY bharo, warna khaali chhodo.
 RESEND_API_KEY=
-MAIL_FROM="Get It Sasta <noreply@$APEX>"
+MAIL_FROM="Get It Sasta <no-reply@$APEX>"
 ADMIN_EMAIL=
+# Mailbox (aane wale mail, Admin → Mailbox): 25 likho to chalu. Saath mein DNS ka MX record aur firewall mein port 25 khula ho
+# (ufw: sudo ufw allow 25/tcp). Khaali = band.
+MAIL_IN_PORT=
 
 # ---- Telegram ----
 TELEGRAM_BOT_TOKEN=
@@ -689,9 +694,11 @@ EOF
 
 # ---------------------------------------------------------------- systemd
 unit_file() {
-  local app=$1 port desc
+  local app=$1 port desc caps=''
   port=$(port_of "$app")
   [[ $app == store ]] && desc="Get It Sasta — store" || desc="Get It Sasta Pay — crypto panel"
+  # Store ka Mailbox (aane wale mail) port 25 par sunta hai — sirf utni hi ijazat (MAIL_IN_PORT=25 ho tabhi kaam aati hai)
+  [[ $app == store ]] && caps='CAP_NET_BIND_SERVICE'
   cat <<EOF
 $GIS_MARK
 [Unit]
@@ -736,8 +743,8 @@ RestrictSUIDSGID=true
 RestrictRealtime=true
 RestrictNamespaces=true
 LockPersonality=true
-CapabilityBoundingSet=
-AmbientCapabilities=
+CapabilityBoundingSet=$caps
+AmbientCapabilities=$caps
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
 SystemCallArchitectures=native
 

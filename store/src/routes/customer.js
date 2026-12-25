@@ -9,11 +9,13 @@ const { sendMail, layout } = require('../lib/mailer');
 const otp = require('../lib/otp');
 const google = require('../lib/google');
 const orders = require('../lib/orders');
+const acct = require('../lib/acctmail');
+const newsletter = require('../lib/newsletter');
 
 const authLimit = rateLimit({ windowMs: 15 * 60e3, limit: 15, message: 'Bahut zyada try. 15 minute baad dobara karo.' });
 const otpLimit = rateLimit({ windowMs: 60 * 60e3, limit: 10, message: 'Bahut zyada OTP maange. Ek ghante baad try karo.' });
 
-const me = c => ({ name: c.name, email: c.email, phone: c.phone, created_at: c.created_at, email_verified: !!c.email_verified, has_password: !!c.password_hash || !!c.has_password, google: !!c.google_sub || !!c.google });
+const me = c => ({ name: c.name, email: c.email, phone: c.phone, created_at: c.created_at, email_verified: !!c.email_verified, has_password: !!c.password_hash || !!c.has_password, google: !!c.google_sub || !!c.google, promo: !!c.promo });
 const byEmail = e => plain(db.prepare('SELECT * FROM customers WHERE email = ?').get(e));
 const byId = id => plain(db.prepare('SELECT * FROM customers WHERE id = ?').get(id));
 const emailOf = body => str(body.email, 120).toLowerCase();
@@ -32,20 +34,29 @@ function secureAccount(c) {
   return true;
 }
 
-async function sendOtpMail(email, code, what, purpose) {
-  const s = getSettings();
-  const { html, text } = layout({
-    storeName: s.store_name, title: `Your code: ${code}`,
-    intro: `Use this code for ${what.toLowerCase()}. It is valid for 10 minutes. Never share it — ${s.store_name} will never ask you for an OTP.`,
-    footer: 'If you did not request this, you can safely ignore this email.',
-  });
-  try { if (!(await sendMail({ to: email, subject: `${code} is your ${s.store_name} code`, html, text, storeName: s.store_name, kind: 'otp' }))) throw new Error('OTP mail band / limit'); }
-  catch (e) { console.error('[otp mail]', e.message); db.prepare('DELETE FROM otps WHERE email = ? AND purpose = ?').run(email, purpose); fail(502, 'OTP email nahi gaya. Thodi der baad try karo ya password se login karo.'); }
+// purpose: signup | login | verify | reset
+async function sendOtpMail(req, email, code, purpose) {
+  try { if (!(await acct.sendOtp({ email, code, purpose, req }))) throw new Error('OTP mail band / limit'); }
+  catch (e) {
+    console.error('[otp mail]', e.message);
+    db.prepare('DELETE FROM otps WHERE email = ? AND purpose = ?').run(email, purpose);
+    if (e.badAddress) fail(400, 'Is email address par mail nahi pahunch raha. Address dobara check karo.');
+    fail(502, 'OTP email nahi gaya. Thodi der baad try karo ya password se login karo.');
+  }
+}
+const otpOn = () => config.mailReady() && getSettings().mail_otp === '1';
+const signupOtpOn = () => otpOn() && getSettings().signup_otp !== '0';
+
+// Session banao + (background mein) device / jagah likho aur login ka mail bhejo
+function login(ctx, c, req, how, created = false) {
+  const token = startCustomerSession(ctx, c.id, req);
+  if (created && c.promo !== 0) { try { newsletter.syncCustomer(c.email, true); } catch (e) { console.error('[promo sync]', e.message); } }
+  acct.watch({ customerId: c.id, token, req: { headers: { ...req.headers }, ip: req.ip }, how, created });
 }
 
 module.exports = api => {
   // ---------- Login options (frontend ko batao kya on hai) ----------
-  api.get('/api/account/options', () => ({ otp: config.mailReady() && getSettings().otp_login === '1' && getSettings().mail_otp === '1', google: getSettings().google_client_id || '' }));
+  api.get('/api/account/options', () => ({ otp: otpOn() && getSettings().otp_login === '1', signup_otp: signupOtpOn(), google: getSettings().google_client_id || '' }));
 
   // ---------- Continue with Google ----------
   api.post('/api/account/google', authLimit, async ({ req, body, ctx }) => {
@@ -76,18 +87,18 @@ module.exports = api => {
       c = byId(c.id);
     }
     if (c.email_verified) claimGuestOrders(c.id, c.email);
-    startCustomerSession(ctx, c.id, req);
+    login(ctx, c, req, 'google', created);
     return { ...me(c), created, password_removed: passwordRemoved };
   });
 
   // ---------- Email OTP login / signup ----------
   api.post('/api/account/otp/send', otpLimit, async ({ req, body }) => {
     jsonOnly(req);
-    if (!config.mailReady() || getSettings().otp_login !== '1' || getSettings().mail_otp !== '1') fail(400, 'OTP login abhi band hai. Password se login karo.');
+    if (!otpOn() || getSettings().otp_login !== '1') fail(400, 'OTP login abhi band hai. Password se login karo.');
     const email = emailOf(body);
     if (!isEmail(email)) fail(400, 'Sahi email daalo.');
     const code = otp.issue(email, 'login');
-    await sendOtpMail(email, code, 'Login', 'login');
+    await sendOtpMail(req, email, code, 'login');
     return { ok: true, new_account: !byEmail(email) };
   });
 
@@ -108,12 +119,14 @@ module.exports = api => {
       db.prepare('UPDATE customers SET email_verified = 1 WHERE id = ?').run(c.id); c = byId(c.id);
     }
     claimGuestOrders(c.id, email);
-    startCustomerSession(ctx, c.id, req);
+    if (created && body.promo === false) { db.prepare('UPDATE customers SET promo = 0 WHERE id = ?').run(c.id); c = byId(c.id); }
+    login(ctx, c, req, 'otp', created);
     return { ...me(c), created };
   });
 
   // ---------- Password register / login ----------
-  api.post('/api/account/register', authLimit, ({ req, body, ctx }) => {
+  // Naya account: pehle email par OTP (signup_otp ON ho aur email chalu ho), sahi code aane par hi account banta hai
+  api.post('/api/account/register', authLimit, async ({ req, body, ctx }) => {
     jsonOnly(req);
     const name = str(body.name, 80), email = emailOf(body), phone = normPhone(body.phone), password = str(body.password, 200);
     if (name.length < 2) fail(400, 'Apna naam daalo.');
@@ -122,17 +135,30 @@ module.exports = api => {
     if (password.length < 8) fail(400, 'Password kam se kam 8 characters ka rakho.');
     if (/^(.)\1+$/.test(password) || /^(12345678|password|qwerty)/i.test(password)) fail(400, 'Ye password bahut aasaan hai. Thoda strong rakho.');
     if (byEmail(email)) fail(409, 'Is email se account pehle se hai. Login karo ya OTP se andar aao.');
-    const id = Number(db.prepare('INSERT INTO customers (name, email, phone, password_hash) VALUES (?,?,?,?)').run(name, email, phone, hashPassword(password)).lastInsertRowid);
-    startCustomerSession(ctx, id, req);
+    const needOtp = signupOtpOn();
+    if (needOtp) {
+      if (!body.code) {
+        const code = otp.issue(email, 'signup');
+        await sendOtpMail(req, email, code, 'signup');
+        ctx.status = 202;
+        return { otp_required: true, email };
+      }
+      otp.verify(email, 'signup', body.code);
+    }
+    const promo = body.promo === false ? 0 : 1;
+    const id = Number(db.prepare('INSERT INTO customers (name, email, phone, password_hash, email_verified, promo) VALUES (?,?,?,?,?,?)').run(name, email, phone, hashPassword(password), needOtp ? 1 : 0, promo).lastInsertRowid);
+    const c = byId(id);
+    if (needOtp) claimGuestOrders(id, email);
+    login(ctx, c, req, 'signup', true);
     ctx.status = 201;
-    return me(byId(id));
+    return me(c);
   });
 
   api.post('/api/account/login', authLimit, ({ req, body, ctx }) => {
     jsonOnly(req);
     const c = byEmail(emailOf(body));
     if (!c || !verifyPassword(str(body.password, 200), c.password_hash)) fail(401, c && !c.password_hash ? (c.google_sub ? 'Is account mein password nahi hai. "Continue with Google" dabao.' : 'Is account mein password nahi hai. OTP se login karo.') : 'Email ya password galat hai.');
-    startCustomerSession(ctx, c.id, req);
+    login(ctx, c, req, 'password');
     return me(c);
   });
 
@@ -154,7 +180,7 @@ module.exports = api => {
     if (!config.mailReady()) fail(400, 'Email abhi set nahi hai. Support se contact karo.');
     if (req.customer.email_verified) return { ok: true, already: true };
     const code = otp.issue(req.customer.email, 'verify');
-    await sendOtpMail(req.customer.email, code, 'Email verification', 'verify');
+    await sendOtpMail(req, req.customer.email, code, 'verify');
     return { ok: true };
   });
   api.post('/api/account/verify/confirm', requireCustomer, ({ req, body }) => {
@@ -170,6 +196,10 @@ module.exports = api => {
     if (name.length < 2) fail(400, 'Apna naam daalo.');
     if (phone && !isPhone(phone)) fail(400, 'Mobile number 10 digit ka hona chahiye.');
     db.prepare('UPDATE customers SET name = ?, phone = ? WHERE id = ?').run(name, phone, req.customer.id);
+    if (typeof body.promo === 'boolean') {   // offers wale mail ON / OFF
+      db.prepare('UPDATE customers SET promo = ? WHERE id = ?').run(body.promo ? 1 : 0, req.customer.id);
+      newsletter.syncCustomer(req.customer.email, body.promo, true);
+    }
     return me(byId(req.customer.id));
   });
 
@@ -180,12 +210,13 @@ module.exports = api => {
     if (next.length < 8) fail(400, 'Naya password kam se kam 8 characters ka ho.');
     db.prepare('UPDATE customers SET password_hash = ? WHERE id = ?').run(hashPassword(next), c.id);
     db.prepare('DELETE FROM customer_sessions WHERE customer_id = ? AND token != ?').run(c.id, req.customer.token);
+    acct.passwordChanged(c, req);
     return { ok: true };
   });
 
   api.get('/api/account/sessions', requireCustomer, ({ req }) =>
-    db.prepare('SELECT token, created_at, user_agent, expires_at FROM customer_sessions WHERE customer_id = ? AND expires_at > ? ORDER BY created_at DESC LIMIT 20')
-      .all(req.customer.id, Date.now()).map(s => ({ current: s.token === req.customer.token, created_at: s.created_at, device: s.user_agent })));
+    db.prepare('SELECT token, created_at, user_agent, expires_at, ip, device, place, how FROM customer_sessions WHERE customer_id = ? AND expires_at > ? ORDER BY created_at DESC LIMIT 20')
+      .all(req.customer.id, Date.now()).map(s => ({ current: s.token === req.customer.token, created_at: s.created_at, device: s.user_agent, name: s.device, place: s.place, ip: s.ip, how: s.how })));
 
   api.post('/api/account/logout-all', requireCustomer, ({ req }) => {
     const r = db.prepare('DELETE FROM customer_sessions WHERE customer_id = ? AND token != ?').run(req.customer.id, req.customer.token);
@@ -199,7 +230,7 @@ module.exports = api => {
     if (!config.mailReady()) return { ok: true, email: false, whatsapp: s.whatsapp, support_email: supportEmail() };
     const email = emailOf(body);
     if (!isEmail(email)) fail(400, 'Sahi email daalo.');
-    if (byEmail(email)) { const code = otp.issue(email, 'reset'); await sendOtpMail(email, code, 'Password reset', 'reset'); }
+    if (byEmail(email)) { const code = otp.issue(email, 'reset'); await sendOtpMail(req, email, code, 'reset'); }
     return { ok: true, email: true };   // account ho ya na ho, same jawab (privacy)
   });
 
@@ -216,7 +247,7 @@ module.exports = api => {
       db.prepare('DELETE FROM customer_sessions WHERE customer_id = ?').run(c.id);
       claimGuestOrders(c.id, email);
     })();
-    startCustomerSession(ctx, c.id, req);
+    login(ctx, byId(c.id), req, 'reset');
     return { ok: true };
   });
 

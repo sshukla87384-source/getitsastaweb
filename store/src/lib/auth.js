@@ -43,6 +43,7 @@ function startCustomerSession(ctx, customerId, req) {
   db.prepare('INSERT INTO customer_sessions (token, customer_id, expires_at, created_at, user_agent) VALUES (?,?,?,?,?)').run(t, customerId, Date.now() + CUST_DAYS * 86400e3, Date.now(), ua);
   db.prepare("UPDATE customers SET last_login = datetime('now') WHERE id = ?").run(customerId);
   ctx.cookies.push(cookie(CUST_COOKIE, t, CUST_DAYS * 86400, 'Lax'));
+  return t;
 }
 function endCustomerSession(ctx, t) {
   if (t) db.prepare('DELETE FROM customer_sessions WHERE token = ?').run(t);
@@ -54,9 +55,9 @@ function loadCustomer(req) {
   const t = parseCookies(req)[CUST_COOKIE];
   req.customer = null;
   if (!t) return null;
-  const row = db.prepare(`SELECT c.id, c.name, c.email, c.phone, c.created_at, c.email_verified, c.password_hash, c.google_sub, s.expires_at FROM customer_sessions s
+  const row = db.prepare(`SELECT c.id, c.name, c.email, c.phone, c.created_at, c.email_verified, c.password_hash, c.google_sub, c.promo, s.expires_at FROM customer_sessions s
     JOIN customers c ON c.id = s.customer_id WHERE s.token = ?`).get(t);
-  if (row && row.expires_at > Date.now()) req.customer = { id: row.id, name: row.name, email: row.email, phone: row.phone, created_at: row.created_at, email_verified: !!row.email_verified, has_password: !!row.password_hash, google: !!row.google_sub, token: t };
+  if (row && row.expires_at > Date.now()) req.customer = { id: row.id, name: row.name, email: row.email, phone: row.phone, created_at: row.created_at, email_verified: !!row.email_verified, has_password: !!row.password_hash, google: !!row.google_sub, promo: !!row.promo, token: t };
   return req.customer;
 }
 function requireCustomer({ req }) {

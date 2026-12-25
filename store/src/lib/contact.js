@@ -45,7 +45,7 @@ async function alertAdmin(m) {
     const { queueMail, layout } = require('./mailer');
     const s = getSettings();
     const rows = [['Naam', m.name], ['Mobile', m.phone || '—'], ['Email', m.email || '—'], ['Topic', TOPICS[m.topic]], ['Order', m.orderCode || '—']];
-    const { html, text: plainText } = layout({ storeName: s.store_name, title: `Naya message ${m.ticket}`, intro: m.message.slice(0, 1500), rows,
+    const { html, text: plainText } = layout({ storeName: s.store_name, art: 'chat', badge: TOPICS[m.topic], lang: 'hinglish', title: `Naya message ${m.ticket}`, intro: m.message.slice(0, 1500), rows,
       button: config.PUBLIC_URL ? { label: 'Admin panel kholo', url: `${config.PUBLIC_URL}/${config.ADMIN_PATH}/#messages` } : undefined });
     queueMail({ to: config.ADMIN_EMAIL, subject: `[Contact] ${TOPICS[m.topic]} — ${m.name} (${m.ticket})`, html, text: plainText, storeName: s.store_name, kind: 'contact' });
   }

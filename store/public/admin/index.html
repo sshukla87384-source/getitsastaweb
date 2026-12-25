@@ -44,10 +44,11 @@
       <button data-tab="dash">Dashboard</button>
       <button data-tab="orders">Orders <span class="pill" id="navVerify" hidden></span></button>
       <button data-tab="messages">Messages <span class="pill" id="navMsg" hidden></span></button>
+      <button data-tab="mailbox">Mailbox <span class="pill" id="navMail" hidden></span></button>
       <button data-tab="products">Products</button>
       <button data-tab="customers">Customers</button>
       <button data-tab="coupons">Coupons</button>
-      <button data-tab="newsletter">Newsletter</button>
+      <button data-tab="newsletter">Promotion</button>
       <button data-tab="referrals">Referrals</button>
       <button data-tab="integrations">Integrations</button>
       <button data-tab="settings">Settings</button>
@@ -70,7 +71,7 @@
     </section>
 
     <section data-view="orders" hidden>
-      <div class="view-head"><h1>Orders</h1><div class="row-gap"><a class="btn btn-ghost" id="csvLink" href="/api/admin/orders.csv">CSV download</a><button class="btn btn-ghost" data-refresh>Refresh</button></div></div>
+      <div class="view-head"><h1>Orders</h1><div class="row-gap"><button class="btn btn-primary" type="button" id="waOrderBtn">+ WhatsApp order</button><a class="btn btn-ghost" id="csvLink" href="/api/admin/orders.csv">CSV download</a><button class="btn btn-ghost" data-refresh>Refresh</button></div></div>
       <div class="filters">
         <div class="chips" id="statusChips" role="toolbar" aria-label="Status filter"></div>
         <label class="search"><span class="sr">Search orders</span>
@@ -124,8 +125,22 @@
         <tbody></tbody></table></div>
     </section>
 
+    <section data-view="mailbox" hidden>
+      <div class="view-head"><h1>Mailbox</h1><div class="row-gap"><button class="btn btn-primary" type="button" id="mbCompose">Naya mail likho</button><button class="btn btn-ghost" data-refresh>Refresh</button></div></div>
+      <div id="mbStatus"></div>
+      <div class="filters">
+        <div class="chips" id="mbFolders" role="toolbar" aria-label="Folder"></div>
+        <label class="search"><span class="sr">Mail search</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input id="mbq" type="search" placeholder="Naam, email, subject…"></label>
+      </div>
+      <div class="mb-boxes" id="mbBoxes"></div>
+      <ul class="mb-list" id="mbList"></ul>
+      <div class="row-gap mb-more"><button class="btn btn-ghost" type="button" id="mbMore" hidden>Aur purane dikhao</button><button class="btn btn-ghost" type="button" id="mbEmpty" hidden>Trash khaali karo</button></div>
+    </section>
+
     <section data-view="newsletter" hidden>
-      <div class="view-head"><h1>Newsletter</h1><div class="row-gap"><a class="btn btn-ghost" href="/api/admin/newsletter/export">CSV download</a><button class="btn btn-ghost" data-refresh>Refresh</button></div></div>
+      <div class="view-head"><h1>Promotion</h1><div class="row-gap"><a class="btn btn-ghost" href="/api/admin/newsletter/export">CSV download</a><button class="btn btn-ghost" data-refresh>Refresh</button></div></div>
       <div class="kpis" id="nlKpis"></div>
       <div class="settings-grid">
         <div class="stack">
@@ -142,19 +157,29 @@
             <button class="btn btn-ink" type="submit">Save</button>
           </form>
           <form class="panel stack" id="campForm" novalidate>
-            <h2 class="h3 m0">Subscribers ko mail bhejo</h2>
+            <h2 class="h3 m0">Promotion / offer bhejo</h2>
+            <div class="grid-2">
+              <label class="field">Kisko<select id="campAudience"></select></label>
+              <label class="field">Kis address se<select id="campSender"></select></label>
+            </div>
             <label class="field">Naya product launch (chuno to subject / message apne aap ban jaata hai)<select id="campProduct"><option value="">— Apna message likhna hai —</option></select></label>
             <label class="field">Subject<input id="campSubject" maxlength="150" placeholder="Khaali chhodo to product se banega"></label>
             <label class="field">Heading<input id="campTitle" maxlength="150"></label>
-            <label class="field">Message<textarea id="campIntro" rows="4" maxlength="1500"></textarea></label>
+            <label class="field">Message<textarea id="campIntro" rows="5" maxlength="3000"></textarea><small>Khaali line = naya paragraph. Link likhoge to apne aap clickable ban jayega.</small></label>
+            <div class="grid-2">
+              <label class="field">Upar ka chhota label<input id="campBadge" maxlength="30" placeholder="New year sale"></label>
+              <label class="field">3D tasveer<select id="campArt"><option value="saving">Sasta tag</option><option value="coins">Coins</option><option value="gift">Gift</option><option value="bag">Shopping bag</option><option value="bolt">Bijli (fast)</option><option value="gem">Gem</option><option value="phone">Phone</option></select></label>
+              <label class="field">Coupon code (ho to bada dikhega)<input id="campCoupon" maxlength="40" placeholder="NEWYEAR20" autocapitalize="characters"></label>
+              <label class="field">Coupon ke neeche ki line<input id="campCouponText" maxlength="120" placeholder="31 Dec tak • max ₹500 off"></label>
+            </div>
             <div class="grid-2">
               <label class="field">Button text<input id="campBtnLabel" maxlength="40" placeholder="Abhi dekho"></label>
               <label class="field">Button link<input id="campBtnUrl" maxlength="300" placeholder="https://getitsasta.com/…"></label>
             </div>
             <p class="small m0" id="campBudget"></p>
-            <div class="row-gap"><input id="campTest" type="email" placeholder="test: aap@gmail.com" aria-label="Test email"><button class="btn btn-ghost" type="button" id="campTestBtn">Sirf test bhejo</button></div>
+            <div class="row-gap"><input id="campTest" type="email" placeholder="test: aap@gmail.com" aria-label="Test email"><button class="btn btn-ghost" type="button" id="campTestBtn">Sirf test bhejo</button><button class="btn btn-ghost" type="button" id="campPreviewBtn">Preview dekho</button></div>
             <p class="err" id="campErr" hidden></p>
-            <button class="btn btn-primary" type="submit" id="campSend">Sab subscribers ko bhejo</button>
+            <button class="btn btn-primary" type="submit" id="campSend">Sabko bhejo</button>
           </form>
         </div>
         <div class="stack">
@@ -163,7 +188,7 @@
             <ul class="camp-list" id="campList"></ul>
           </div>
           <div class="panel stack">
-            <div class="panel-head"><h2 class="h3 m0">Subscribers</h2><input id="nlq" type="search" placeholder="Email search…" aria-label="Search subscribers"></div>
+            <div class="panel-head"><h2 class="h3 m0">Offers wali list</h2><input id="nlq" type="search" placeholder="Email search…" aria-label="Search subscribers"></div>
             <div class="table-wrap"><table class="tbl" id="subTbl"><thead><tr><th>Email</th><th>Coupon</th><th></th></tr></thead><tbody></tbody></table></div>
           </div>
         </div>
@@ -267,6 +292,32 @@
             <div class="row-gap"><label class="btn btn-ghost file-btn">QR chuno<input type="file" id="qrFile" accept="image/png,image/jpeg,image/webp" class="sr"></label>
             <button class="btn btn-ghost" id="qrRemove" type="button">QR hatao</button></div>
           </div>
+          <form class="panel stack" id="mailSetupForm" novalidate>
+            <h2 class="h3 m0">Email setup</h2>
+            <div id="msStatus"></div>
+            <div class="dns-list" id="msRecords"></div>
+            <div class="row-gap"><button class="btn btn-ghost" type="button" id="msCheck">DNS dobara check karo</button><span class="small muted" id="msChecked"></span></div>
+            <h3 class="h4 m0">Kaun sa mail kis address se</h3>
+            <div class="id-list" id="msIds"></div>
+            <div class="grid-2">
+              <label class="field">CEO ka naam (welcome mail ke neeche)<input id="s_ceo_name" maxlength="60"></label>
+              <label class="field">Ek din mein kitne promotion mail<input id="s_mail_bulk_day" type="number" min="10" inputmode="numeric"><small>Naya server hai to pehle 2–3 hafte 300 tak rakho, phir dheere badhao.</small></label>
+              <label class="field">Login ki khabar kab<select id="s_login_alert_mode"><option value="all">Har login par</option><option value="new">Sirf naye device / nayi jagah par</option></select></label>
+              <label class="field" id="msReplyWrap">Jawab kis inbox mein aaye<input id="s_mail_reply_to" type="email" placeholder="aap@gmail.com"><small>Mailbox chalu ho to zaroorat nahi — jawab seedha Mailbox mein aata hai.</small></label>
+            </div>
+            <label class="toggle"><input type="checkbox" id="s_signup_otp"> Naya account banane par email OTP zaroori</label>
+            <label class="toggle"><input type="checkbox" id="s_mail_details"> Delivered mail mein details bhi bhejo <small class="muted">(sirf login karke kharidne wale verified customer ko, ya jis WhatsApp order par aap chuno)</small></label>
+            <label class="toggle"><input type="checkbox" id="s_mail_inbound"> Mailbox: is domain par aane wale mail yahan lo</label>
+            <label class="toggle"><input type="checkbox" id="s_geo_lookup"> Login alert mein jagah (IP se, lagbhag) dikhao</label>
+            <label class="field">Mail bhejna<select id="s_mail_direct"><option value="auto">Auto — DNS records sahi hote hi chalu</option><option value="on">Hamesha chalu</option><option value="off">Band</option></select></label>
+            <p class="err" id="msErr" hidden></p>
+            <button class="btn btn-ink" type="submit">Email setup save karo</button>
+          </form>
+          <div class="panel stack">
+            <div class="panel-head"><h2 class="h3 m0">Bheje gaye mail (log)</h2><input id="mlq" type="search" placeholder="Email ya subject…" aria-label="Mail log search"></div>
+            <p class="small m0 muted" id="mlStats"></p>
+            <ul class="mail-log" id="mailLog"></ul>
+          </div>
           <form class="panel stack" id="budgetForm" novalidate>
             <h2 class="h3 m0">Emails — saal ka budget</h2>
             <div class="meter" id="mailMeter"></div>
@@ -289,6 +340,7 @@
           <form class="panel stack" id="mailForm" novalidate>
             <h2 class="h3 m0">Email test</h2>
             <label class="field">Kis email par test bhejein<input id="testTo" type="email" placeholder="aap@gmail.com"></label>
+            <label class="field">Kis address se<select id="testRole"></select></label>
             <button class="btn btn-ghost" type="submit">Test email bhejo</button>
           </form>
           <div class="panel stack">
@@ -317,6 +369,61 @@
   <header><h2 id="odTitle">Order</h2><button class="icon-btn" data-close-drawer aria-label="Band karo"></button></header>
   <div class="body" id="odBody"></div>
   <footer id="odFoot"></footer>
+</aside>
+
+<aside class="drawer wide" id="mailDrawer" hidden role="dialog" aria-modal="true" aria-labelledby="mlTitle">
+  <header><h2 id="mlTitle">Mail</h2><button class="icon-btn" data-close-drawer aria-label="Band karo"></button></header>
+  <div class="body" id="mlBody"></div>
+  <footer id="mlFoot"></footer>
+</aside>
+
+<aside class="drawer wide" id="composeDrawer" hidden role="dialog" aria-modal="true" aria-labelledby="cpTitle">
+  <header><h2 id="cpTitle">Naya mail</h2><button class="icon-btn" data-close-drawer aria-label="Band karo"></button></header>
+  <form class="body stack" id="cpForm" novalidate>
+    <label class="field">Kisko (email)<input id="cpTo" type="email" autocomplete="off" placeholder="customer@gmail.com"></label>
+    <label class="field">Kis address se<select id="cpRole"></select></label>
+    <label class="field">Subject<input id="cpSubject" maxlength="200"></label>
+    <label class="field">Message<textarea id="cpMessage" rows="9" maxlength="20000" placeholder="Hi …"></textarea><small>Khaali line = naya paragraph. Mail aapke brand design mein jayega, neeche bhejne wale ka naam apne aap lagega.</small></label>
+    <details class="cp-more"><summary>Button jodna hai?</summary>
+      <div class="grid-2"><label class="field">Button text<input id="cpBtnLabel" maxlength="40" placeholder="Order dekho"></label><label class="field">Button link<input id="cpBtnUrl" maxlength="300" placeholder="https://getitsasta.com/…"></label></div>
+    </details>
+    <div id="cpQuote"></div>
+    <p class="err" id="cpErr" hidden></p>
+  </form>
+  <footer><button class="btn btn-primary" type="submit" form="cpForm" id="cpSend">Bhejo</button></footer>
+</aside>
+
+<aside class="drawer wide" id="waDrawer" hidden role="dialog" aria-modal="true" aria-labelledby="waTitle">
+  <header><h2 id="waTitle">WhatsApp order</h2><button class="icon-btn" data-close-drawer aria-label="Band karo"></button></header>
+  <form class="body stack" id="waForm" novalidate>
+    <p class="muted m0 small">Customer ne WhatsApp par order diya? Yahan bana do — use wahi mail jayenge jo website ke order par jaate hain, aur order uske account / order page par bhi dikhega.</p>
+    <div class="grid-2">
+      <label class="field">Customer ka naam<input id="waName" autocomplete="off"></label>
+      <label class="field">Mobile (WhatsApp)<input id="waPhone" type="tel" inputmode="tel" autocomplete="off"></label>
+    </div>
+    <label class="field">Customer ka email (order isi par jayega)<input id="waEmail" type="email" autocomplete="off"></label>
+    <div class="wa-items" id="waItems"></div>
+    <button class="btn btn-ghost" type="button" id="waAdd">+ Ek aur product</button>
+    <div class="grid-2">
+      <label class="field">Chhoot ₹ (0 = nahi)<input id="waDiscount" type="number" min="0" inputmode="numeric" value="0"></label>
+      <label class="field">Mail ki bhasha<select id="waLang"><option value="hinglish">Hinglish</option><option value="en">English</option></select></label>
+    </div>
+    <p class="wa-total" id="waTotal"></p>
+    <label class="toggle"><input type="checkbox" id="waPaid" checked> Payment mil gaya (order abhi paid + deliver)</label>
+    <div class="grid-2" id="waPayRow">
+      <label class="field">Payment kaise aaya<input id="waMethod" maxlength="30" value="WhatsApp UPI"></label>
+      <label class="field">UTR / reference (ho to)<input id="waUtr" maxlength="40" autocomplete="off"></label>
+    </div>
+    <label class="toggle"><input type="checkbox" id="waDetails" checked> Delivery details mail mein bhi bhejo</label>
+    <label class="field">Private note<input id="waNote" maxlength="300" placeholder="WhatsApp se aaya"></label>
+    <p class="err" id="waErr" hidden></p>
+  </form>
+  <footer><button class="btn btn-primary" type="submit" form="waForm" id="waSave">Order banao</button></footer>
+</aside>
+
+<aside class="drawer wide" id="previewDrawer" hidden role="dialog" aria-modal="true" aria-labelledby="pvTitle">
+  <header><h2 id="pvTitle">Mail preview</h2><button class="icon-btn" data-close-drawer aria-label="Band karo"></button></header>
+  <div class="body pv-body"><iframe id="pvFrame" title="Mail preview" sandbox referrerpolicy="no-referrer"></iframe></div>
 </aside>
 
 <aside class="drawer wide" id="productDrawer" hidden role="dialog" aria-modal="true" aria-labelledby="pdTitle">
@@ -402,5 +509,6 @@
 <script src="/assets/common.js"></script>
 <script src="/assets/admin.js"></script>
 <script src="/assets/admin-int.js"></script>
+<script src="/assets/admin-mail.js"></script>
 </body>
 </html>

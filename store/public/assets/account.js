@@ -94,9 +94,16 @@
         <label class="field">Email<input id="email" type="email" autocomplete="email" required value="${esc(remembered.email || '')}"></label>
         <label class="field">Mobile (WhatsApp)<input id="phone" type="tel" inputmode="tel" autocomplete="tel" value="${esc(remembered.phone || '')}"></label>
         <label class="field">Password<span class="pw-wrap"><input id="pw" type="password" autocomplete="new-password" minlength="8" required><button type="button" class="link" data-toggle-pw>Show</button></span><small>At least 8 characters</small></label>
+        ${promoBox(true)}
         <p class="err" id="err" hidden></p>
-        <button class="btn btn-primary" type="submit" id="go">Create account</button></form>`;
-      $('#f').onsubmit = submit('/api/account/register', () => ({ name: $('#name').value, email: $('#email').value, phone: $('#phone').value, password: $('#pw').value }));
+        <button class="btn btn-primary" type="submit" id="go">${OPTS.signup_otp ? 'Continue' : 'Create account'}</button>
+        ${OPTS.signup_otp ? '<p class="muted m0 small">We’ll email you a 6-digit code to verify your address.</p>' : ''}</form>`;
+      $('#f').onsubmit = async e => {
+        e.preventDefault(); const go = $('#go'); go.disabled = true; showErr($('#err'));
+        const data = { name: $('#name').value, email: $('#email').value.trim(), phone: $('#phone').value, password: $('#pw').value, promo: $('#promo').checked };
+        try { const r = await api('/api/account/register', { method: 'POST', body: data }); if (r && r.otp_required) signupStep(data); else afterLogin(); }
+        catch (ex) { showErr($('#err'), ex.message); go.disabled = false; }
+      };
     } else {
       $$('[data-mode]').forEach(b => b.setAttribute('aria-selected', 'false'));
       body.innerHTML = `<form id="f" class="stack" novalidate>
@@ -144,13 +151,39 @@
     return val;
   }
 
+  const promoBox = on => `<label class="opt-in"><input type="checkbox" id="promo" ${on ? 'checked' : ''}><span>Email me offers and new deals <small class="muted">You can turn this off anytime.</small></span></label>`;
+
+  // Naya account: email par aaya code daalo, tabhi account banta hai
+  function signupStep(data) {
+    $('#authBody').innerHTML = `<form id="f4" class="stack" novalidate>
+      <p class="m0">We sent a 6-digit code to <strong>${esc(data.email)}</strong> <button class="link" type="button" id="chg">change</button></p>
+      ${otpInput()}
+      <p class="muted m0 small">Enter it to verify your email and create your account. Check spam if you don’t see it.</p>
+      <p class="err" id="err" hidden></p>
+      <button class="btn btn-primary" type="submit" id="go">Verify and create account</button>
+      <button class="link left" type="button" id="resend" disabled>New code (45s)</button></form>`;
+    $('#chg').onclick = () => { store.set('gis-customer', { ...store.get('gis-customer', {}), name: data.name, email: data.email, phone: data.phone }); authView('register'); };
+    let left = 45; const rs = $('#resend');
+    const tick = setInterval(() => { left--; rs.textContent = left > 0 ? `New code (${left}s)` : 'Send new code'; if (left <= 0) { rs.disabled = false; clearInterval(tick); } }, 1000);
+    rs.onclick = async () => { rs.disabled = true; try { await api('/api/account/register', { method: 'POST', body: data }); toast('New code sent'); clearInterval(tick); signupStep(data); } catch (ex) { toast(ex.message); rs.disabled = false; } };
+    const getVal = wireOtp(() => $('#f4').requestSubmit());
+    $('#f4').onsubmit = async e => {
+      e.preventDefault(); const go = $('#go'); if (go.disabled) return; go.disabled = true; showErr($('#err'));
+      try { await api('/api/account/register', { method: 'POST', body: { ...data, code: getVal() } }); clearInterval(tick); toast('Account created ✓'); afterLogin(); }
+      catch (ex) { showErr($('#err'), ex.message); go.disabled = false; clearOtp(); }
+    };
+  }
+
+  // galat code ke baad boxes khaali — warna har ek digit badalne par adha-adhura code chala jaata aur tries khatam ho jaate
+  const clearOtp = () => { $$('#otpBoxes input').forEach(b => { b.value = ''; }); $('#otpBoxes input')?.focus(); };
+
   function otpStep(email, isNew) {
     $('#authBody').innerHTML = `<form id="f2" class="stack" novalidate>
       <p class="m0">Code sent to <strong>${esc(email)}</strong> <button class="link" type="button" id="chg">change</button></p>
       ${otpInput()}
       ${isNew ? `<p class="muted m0 small">You’re creating a new account — please add your name too.</p>
         <label class="field">Name<input id="nName" autocomplete="name"></label>
-        <label class="field">Mobile (WhatsApp)<input id="nPhone" type="tel" inputmode="tel" autocomplete="tel"></label>` : ''}
+        <label class="field">Mobile (WhatsApp)<input id="nPhone" type="tel" inputmode="tel" autocomplete="tel"></label>${promoBox(true)}` : ''}
       <p class="err" id="err" hidden></p>
       <button class="btn btn-primary" type="submit" id="go">Verify and log in</button>
       <button class="link left" type="button" id="resend" disabled>New code (45s)</button></form>`;
@@ -161,8 +194,8 @@
     const getVal = wireOtp(() => { if (!isNew) $('#f2').requestSubmit(); });
     $('#f2').onsubmit = async e => {
       e.preventDefault(); const go = $('#go'); go.disabled = true; showErr($('#err'));
-      try { await api('/api/account/otp/verify', { method: 'POST', body: { email, code: getVal(), name: $('#nName')?.value, phone: $('#nPhone')?.value } }); clearInterval(tick); afterLogin(); }
-      catch (ex) { showErr($('#err'), ex.message); go.disabled = false; }
+      try { await api('/api/account/otp/verify', { method: 'POST', body: { email, code: getVal(), name: $('#nName')?.value, phone: $('#nPhone')?.value, promo: $('#promo') ? $('#promo').checked : undefined } }); clearInterval(tick); afterLogin(); }
+      catch (ex) { showErr($('#err'), ex.message); go.disabled = false; clearOtp(); }
     };
   }
 
@@ -275,6 +308,7 @@
             <small>${me.email_verified ? '<span class="ok-badge">✓ Verified</span>' : D.can_verify ? '<span class="warn">Not verified</span> — <button class="link" type="button" id="verifyBtn">verify now</button>' : 'To change your email, contact support.'}</small></label>
           <div id="verifyBox"></div>
           <label class="field">Mobile (WhatsApp)<input id="pPhone" value="${esc(me.phone)}" type="tel" autocomplete="tel"></label>
+          <label class="opt-in"><input type="checkbox" id="pPromo" ${me.promo ? 'checked' : ''}><span>Email me offers and new deals <small class="muted">Order, OTP and security emails are always sent.</small></span></label>
           <p class="err" id="pErr" hidden></p><button class="btn btn-ink" type="submit">Save</button></form>
         <div class="stack">
           <form class="panel stack" id="pw" novalidate><h2 class="h3 m0">${me.has_password ? 'Change password' : 'Set a password'}</h2>
@@ -283,6 +317,7 @@
             <label class="field">New password<input id="pwNew" type="password" autocomplete="new-password"><small>At least 8 characters</small></label>
             <p class="err" id="pwErr" hidden></p><button class="btn btn-ghost" type="submit">${me.has_password ? 'Update password' : 'Set password'}</button></form>
           <div class="panel stack"><h2 class="h3 m0">Login security</h2>
+            <p class="muted m0 small">Devices logged in to your account. We email you whenever there is a new login.</p>
             <ul class="sess-list" id="sessList"><li class="muted">Loading…</li></ul>
             <button class="btn btn-ghost" id="logoutAll" type="button">Log out of all other devices</button></div>
         </div>
@@ -308,7 +343,7 @@
     $('#logout').onclick = async () => { try { await api('/api/account/logout', { method: 'POST', body: {} }); } catch {} location.href = '/'; };
     $('#pf')?.addEventListener('submit', async e => {
       e.preventDefault(); showErr($('#pErr'));
-      try { const r = await api('/api/account/profile', { method: 'PUT', body: { name: $('#pName').value, phone: $('#pPhone').value } }); D.me = { ...D.me, ...r }; toast('Profile saved'); dashboard(); }
+      try { const r = await api('/api/account/profile', { method: 'PUT', body: { name: $('#pName').value, phone: $('#pPhone').value, promo: $('#pPromo').checked } }); D.me = { ...D.me, ...r }; toast('Profile saved'); dashboard(); }
       catch (ex) { showErr($('#pErr'), ex.message); }
     });
     $('#pw')?.addEventListener('submit', async e => {
@@ -318,7 +353,9 @@
     });
     if (tab === 'profile') {
       api('/api/account/sessions').then(list => {
-        $('#sessList').innerHTML = list.map(s => `<li><div><strong>${esc(device(s.device))}</strong><small class="muted">${fmtTime(new Date(s.created_at).toISOString())}</small></div>${s.current ? '<span class="ok-badge">This device</span>' : ''}</li>`).join('');
+        const HOW = { password: 'Password', otp: 'Email OTP', google: 'Google', signup: 'New account', reset: 'Password reset' };
+        $('#sessList').innerHTML = list.map(s => `<li><div><strong>${esc(s.name || device(s.device))}</strong>
+          <small class="muted">${esc([s.place, fmtTime(new Date(s.created_at).toISOString()), HOW[s.how]].filter(Boolean).join(' • '))}</small>${s.ip ? `<small class="muted mono">IP ${esc(s.ip)}</small>` : ''}</div>${s.current ? '<span class="ok-badge">This device</span>' : ''}</li>`).join('');
       }).catch(() => {});
       $('#logoutAll').onclick = async () => { try { const r = await api('/api/account/logout-all', { method: 'POST', body: {} }); toast(`Logged out of ${r.removed} device${r.removed === 1 ? '' : 's'}`); dashboard(); } catch (ex) { toast(ex.message); } };
       $('#verifyBtn')?.addEventListener('click', async () => {
@@ -327,7 +364,7 @@
         $('#verifyBox').innerHTML = `<div class="stack"><p class="m0 small">Code sent to ${esc(me.email)}.</p>${otpInput()}<p class="err" id="vErr" hidden></p></div>`;
         wireOtp(async code => {
           try { await api('/api/account/verify/confirm', { method: 'POST', body: { code } }); toast('Email verified ✓'); D.me.email_verified = true; load(); }
-          catch (ex) { showErr($('#vErr'), ex.message); }
+          catch (ex) { showErr($('#vErr'), ex.message); clearOtp(); }
         });
       });
     }

@@ -2,7 +2,6 @@
 const config = require('../config');
 const { db, plain, getSettings } = require('../db');
 const { str, int, fail, orderCode, inr, sqlNow, sqlPlusDays } = require('./util');
-const { queueMail, layout } = require('./mailer');
 
 const STATUSES = ['awaiting_payment', 'verifying', 'paid', 'delivered', 'cancelled'];
 const STATUS_LABEL = { awaiting_payment: 'Payment baaki', verifying: 'Payment verify ho raha hai', paid: 'Payment mil gaya', delivered: 'Delivered', cancelled: 'Cancelled' };
@@ -80,14 +79,16 @@ function checkCouponOwner(c, email) {
   if (c.per_user > 0 && email && db.prepare("SELECT COUNT(*) n FROM orders WHERE email = ? AND coupon_code = ? AND status IN ('verifying','paid','delivered')").get(String(email).toLowerCase(), c.code).n >= c.per_user) fail(400, 'Ye coupon aap pehle hi use kar chuke ho.');
 }
 
-function createOrder({ customerId, name, email, phone, items, coupon, currency = 'INR', lang = '' }) {
+// source: 'web' (customer ne site par banaya) | 'whatsapp' (admin ne customer ke liye banaya). adminDiscount = ₹ ki chhoot (sirf admin).
+function createOrder({ customerId, name, email, phone, items, coupon, currency = 'INR', lang = '', source = 'web', adminDiscount = 0, mailFull = 0, quiet = false }) {
   const priced = priceCart(items, coupon);
   checkCouponOwner(priced.coupon, email);
+  if (adminDiscount > 0) { const d = Math.max(0, Math.min(Math.round(adminDiscount), priced.total - 1)); priced.discount += d; priced.total -= d; }
   const usdt = usdtLines(priced);
   const code = orderCode();
   const id = db.transaction(() => {
-    const oid = Number(db.prepare(`INSERT INTO orders (code, customer_id, name, email, phone, subtotal, discount, total, coupon_code, usdt_micro, currency, lang)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`).run(code, customerId || null, name, email, phone, priced.subtotal, priced.discount, priced.total, priced.coupon?.code || '', usdt.total, currency, lang).lastInsertRowid);
+    const oid = Number(db.prepare(`INSERT INTO orders (code, customer_id, name, email, phone, subtotal, discount, total, coupon_code, usdt_micro, currency, lang, source, mail_full)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(code, customerId || null, name, email, phone, priced.subtotal, priced.discount, priced.total, priced.coupon?.code || '', usdt.total, currency, lang, source === 'whatsapp' ? 'whatsapp' : 'web', mailFull ? 1 : 0).lastInsertRowid);
     const ins = db.prepare(`INSERT INTO order_items (order_id, product_id, plan_id, product_name, plan_label, price, qty, days, delivery_mode, usdt_micro)
       VALUES (?,?,?,?,?,?,?,?,?,?)`);
     priced.lines.forEach((l, i) => ins.run(oid, l.pid, l.id, l.product_name, l.label, l.price, l.qty, l.days, l.delivery, usdt.lines[i]));
@@ -97,8 +98,8 @@ function createOrder({ customerId, name, email, phone, items, coupon, currency =
   try { require('./upiverify').assign(id); } catch (e) { console.error('[upi amount]', e.message); }
   const order = getOrder(id);
   const s = getSettings();
-  notifyTelegram(`🛒 Naya order ${code}\n${name} • ${phone}\n${priced.lines.map(l => `• ${l.product_name} (${l.label}) x${l.qty}`).join('\n')}\nTotal: ₹${priced.total}${currency !== 'INR' ? ` ($${(usdt.total / 1e6).toFixed(2)} • ${currency})` : ''}${priced.discount ? ` (coupon ${priced.coupon.code} −₹${priced.discount})` : ''}\n${baseUrl()}/admin/`);
-  mailCustomer(order, s, 'placed');
+  if (!quiet) notifyTelegram(`🛒 Naya order ${code}${source === 'whatsapp' ? ' (WhatsApp, admin ne banaya)' : ''}\n${name} • ${phone}\n${priced.lines.map(l => `• ${l.product_name} (${l.label}) x${l.qty}`).join('\n')}\nTotal: ₹${priced.total}${currency !== 'INR' ? ` ($${(usdt.total / 1e6).toFixed(2)} • ${currency})` : ''}${priced.discount ? ` (${priced.coupon ? 'coupon ' + priced.coupon.code : 'discount'} −₹${priced.discount})` : ''}\n${baseUrl()}/${config.ADMIN_PATH}/`);
+  if (!quiet) mailCustomer(order, s, 'placed');
   hook('order.created', order);
   return order;
 }
@@ -234,28 +235,57 @@ function orderView(o, { admin = false, locked = false } = {}) {
 }
 
 // ---------- Emails ----------
+// Delivery details (login / password / keys) mail mein tabhi jaati hain jab address pakka usi customer ka ho:
+// (1) order login karke kiya gaya aur account ka email verified hai, ya (2) admin ne order banate waqt khud chuna (WhatsApp order).
+// Baaki sab ko sirf order page ka link jaata hai. Settings → Emails → "mail_details" se poora band bhi kar sakte ho.
+function detailsAllowed(o, to, cust) {
+  if ((db.prepare("SELECT value FROM settings WHERE key = 'mail_details'").get()?.value ?? '1') !== '1') return false;
+  if (o.mail_full && to === String(o.email).toLowerCase()) return true;
+  return !!cust && !!cust.email_verified && cust.email.toLowerCase() === to;
+}
 function mailCustomer(o, s, kind) {
+  const mailer = require('./mailer');
   const link = `${baseUrl()}/order/${o.code}`;
   const items = getItems(o.id);
   const usd = (o.currency || 'INR') !== 'INR';
   const money = (inrAmt, micro) => (usd ? '$' + (micro / 1e6).toFixed(2) : inr(inrAmt));
-  const rows = [...items.map(i => [`${i.product_name} • ${i.plan_label}${i.qty > 1 ? ' × ' + i.qty : ''}`, money(i.price * i.qty, (i.usdt_micro || 0) * i.qty)])];
-  if (o.discount) rows.push([`Coupon ${o.coupon_code}`, usd ? 'applied' : '−' + inr(o.discount)]);
-  rows.push(['Total', money(o.total, o.usdt_micro)]);
   const first = o.name.split(' ')[0];
   const hing = o.lang === 'hinglish' || o.lang === 'hi';   // default English
-  const t = (hing ? {
-    placed: { subject: `Order ${o.code} ban gaya — payment karo`, title: `Shukriya ${first}! Order ban gaya.`, intro: `Order ${o.code} ka payment abhi baaki hai. Neeche button se order page kholo aur pay karo.`, button: { label: 'Payment karo', url: link } },
-    paid: { subject: `Payment mil gaya — ${o.code}`, title: 'Payment mil gaya ✓', intro: `Order ${o.code} ka ${money(o.total, o.usdt_micro)} payment confirm ho gaya. Delivery jaldi hi order page par aa jayegi.`, button: { label: 'Order dekho', url: link } },
-    delivered: { subject: `Delivered — ${o.code}`, title: 'Aapka order deliver ho gaya 🎉', intro: `Order ${o.code} ki delivery details (login email / password / keys) aapke order page par hain. Security ke liye ye details email mein nahi bheji jaati.`, button: { label: 'Delivery details dekho', url: link } },
-  } : {
-    placed: { subject: `Order ${o.code} placed — complete your payment`, title: `Thanks ${first}! Your order is placed.`, intro: `Payment for order ${o.code} is still pending. Open your order page with the button below to pay.`, button: { label: 'Pay now', url: link } },
-    paid: { subject: `Payment received — ${o.code}`, title: 'Payment received ✓', intro: `We have confirmed your payment of ${money(o.total, o.usdt_micro)} for order ${o.code}. Your delivery will appear on the order page shortly.`, button: { label: 'View order', url: link } },
-    delivered: { subject: `Delivered — ${o.code}`, title: 'Your order is delivered 🎉', intro: `The delivery details for order ${o.code} (login email / password / keys) are on your order page. For your security we never send them by email.`, button: { label: 'View delivery details', url: link } },
-  })[kind];
-  if (!t) return;
-  const { html, text } = layout({ storeName: s.store_name, ...t, rows, footer: hing ? `Koi dikkat? WhatsApp +${s.whatsapp} ya ${s.support_email} par order ID ke saath likho.` : `Need help? Message us on WhatsApp +${s.whatsapp} or email ${s.support_email} with your order ID.` });
-  queueMail({ to: o.email, subject: t.subject, html, text, storeName: s.store_name, kind: 'order_' + kind });
+  const cust = o.customer_id ? db.prepare('SELECT email, email_verified FROM customers WHERE id = ?').get(o.customer_id) : null;
+  // order wala email + (alag ho to) logged-in customer ka verified account email
+  const tos = new Set([String(o.email).toLowerCase()]);
+  if (cust?.email_verified) tos.add(cust.email.toLowerCase());
+  const canReply = !!mailer.replyToFor('orders');
+  const help = hing
+    ? `Koi dikkat? ${canReply ? 'Is mail ka jawab do ya ' : ''}WhatsApp +${s.whatsapp} par order ID ke saath likho.`
+    : `Need help? ${canReply ? 'Reply to this mail or message' : 'Message'} us on WhatsApp +${s.whatsapp} with your order ID.`;
+  for (const to of tos) {
+    const full = kind === 'delivered' && detailsAllowed(o, to, cust);
+    const t = (hing ? {
+      placed: { art: 'bag', subject: `Order ${o.code} ban gaya — payment karo`, title: `Shukriya ${first}! Order ban gaya.`, intro: `Order ${o.code} ka payment abhi baaki hai. Neeche button se order page kholo aur pay karo.`, button: { label: 'Payment karo', url: link } },
+      paid: { art: 'phone', subject: `Payment mil gaya — ${o.code}`, title: 'Payment mil gaya', intro: `Order ${o.code} ka ${money(o.total, o.usdt_micro)} payment confirm ho gaya. Delivery jaldi hi order page par aa jayegi.`, button: { label: 'Order dekho', url: link } },
+      delivered: { art: 'gift', subject: `Delivered — ${o.code}`, title: 'Aapka order deliver ho gaya', intro: full ? `Hi ${first}, order ${o.code} ready hai. Details neeche hain, aur aapke order page par bhi.` : `Order ${o.code} ki delivery details (login / password / keys) aapke order page par hain. Security ke liye wo sirf wahin dikhti hain.`, button: { label: full ? 'Order page kholo' : 'Delivery details dekho', url: link } },
+    } : {
+      placed: { art: 'bag', subject: `Order ${o.code} placed — complete your payment`, title: `Thanks ${first}! Your order is placed.`, intro: `Payment for order ${o.code} is still pending. Open your order page with the button below to pay.`, button: { label: 'Pay now', url: link } },
+      paid: { art: 'phone', subject: `Payment received — ${o.code}`, title: 'Payment received', intro: `We have confirmed your payment of ${money(o.total, o.usdt_micro)} for order ${o.code}. Your delivery will appear on the order page shortly.`, button: { label: 'View order', url: link } },
+      delivered: { art: 'gift', subject: `Delivered — ${o.code}`, title: 'Your order is delivered', intro: full ? `Hi ${first}, order ${o.code} is ready. Your details are below and also on your order page.` : `The delivery details for order ${o.code} (login / password / keys) are on your order page. For your security they are shown only there.`, button: { label: full ? 'Open order page' : 'View delivery details', url: link } },
+    })[kind];
+    if (!t) return;
+    const blocks = [];
+    if (full) {
+      for (const i of items) if (i.auto_content) blocks.push({ type: 'pre', title: `${i.product_name} • ${i.plan_label}`, text: i.auto_content });
+      if (o.delivery) blocks.push({ type: 'pre', title: 'Delivery details', text: o.delivery });
+      blocks.push({ type: 'note', tone: 'info', title: hing ? 'Ye details kisi ko mat batana' : 'Keep these details private', text: hing ? 'Jiske paas ye details hain wo aapka subscription chala sakta hai.' : 'Anyone with these details can use your subscription.' });
+    }
+    blocks.push({
+      type: 'items',
+      items: items.map(i => ({ name: i.product_name, meta: `${i.plan_label}${i.qty > 1 ? ' × ' + i.qty : ''}`, price: money(i.price * i.qty, (i.usdt_micro || 0) * i.qty) })),
+      extra: o.discount ? [[o.coupon_code ? `Coupon ${o.coupon_code}` : 'Discount', usd ? 'applied' : '−' + inr(o.discount)]] : [],
+      total: [kind === 'placed' ? (hing ? 'Total dena hai' : 'Total to pay') : 'Total', money(o.total, o.usdt_micro)],
+    });
+    const { html, text } = mailer.layout({ art: t.art, badge: `Order ${o.code}`, title: t.title, intro: t.intro, blocks, button: t.button, footer: help, lang: o.lang });
+    mailer.queueMail({ to, toName: o.name, subject: t.subject, html, text, kind: 'order_' + kind });
+  }
 }
 
 module.exports = { completeIfReady, mailCustomer, planUsd, checkCouponOwner, STATUSES, STATUS_LABEL, priceCart, createOrder, getOrder, getItems, markPaid, adminUpdate, orderView, findCoupon, couponDiscount, notifyTelegram, baseUrl };

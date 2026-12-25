@@ -53,6 +53,7 @@ const SECURITY_HEADERS = {
   'X-Frame-Options': 'DENY',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=()',
+  'Accept-CH': require('./lib/device').ACCEPT_CH,   // phone ka model (login alert / "Login security" mein dikhta hai)
   ...(config.IS_PROD ? { 'Strict-Transport-Security': 'max-age=31536000; includeSubDomains' } : {}),
 };
 
@@ -96,7 +97,7 @@ const server = http.createServer(async (req, res) => {
       for (const h of m.handlers) result = await h(arg);
       if (ctx.cookies.length) res.setHeader('Set-Cookie', ctx.cookies);
       if (ctx.raw) {
-        res.writeHead(200, { 'Content-Type': ctx.raw.type, 'Content-Disposition': `attachment; filename="${ctx.raw.name}"`, 'Cache-Control': 'no-store' });
+        res.writeHead(200, { 'Content-Type': ctx.raw.type, 'Cache-Control': 'no-store', ...(ctx.raw.inline ? {} : { 'Content-Disposition': `attachment; filename="${ctx.raw.name}"` }), ...(ctx.raw.headers || {}) });
         return res.end(ctx.raw.data);
       }
       return send(req, res, ctx.status, result ?? { ok: true }, ctx.headers);
@@ -111,7 +112,12 @@ const server = http.createServer(async (req, res) => {
     // Admin panel: /admin, ya ADMIN_PATH (jaise /shyam). Apna address ho to /admin "Not found" deta hai.
     const AP = '/' + config.ADMIN_PATH;
     if (url.pathname === AP) { res.writeHead(308, { Location: AP + '/' }); return res.end(); }
-    if (url.pathname === AP + '/' || url.pathname === AP + '/index.html') { res.setHeader('X-Robots-Tag', 'noindex, nofollow'); return statics(req, res, '/admin/index.html'); }
+    if (url.pathname === AP + '/' || url.pathname === AP + '/index.html') {
+      res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+      // Mailbox: aaye hue mail ka HTML ek band dabbe (sandbox iframe) mein dikhta hai — sirf apne hi server se
+      res.setHeader('Content-Security-Policy', SECURITY_HEADERS['Content-Security-Policy'].replace("frame-src 'none'", "frame-src 'self'"));
+      return statics(req, res, '/admin/index.html');
+    }
     if (url.pathname === AP + '/reset') { res.setHeader('X-Robots-Tag', 'noindex, nofollow'); return statics(req, res, '/admin/reset.html'); }
     if (AP !== '/admin' && /^\/admin(\/|$)/i.test(url.pathname)) { if (statics(req, res, '/404.html', 404)) return; res.statusCode = 404; return res.end('Not found'); }
     if (url.pathname === '/robots.txt') return seo.sendText(req, res, 'text/plain; charset=utf-8', seo.robots());
@@ -148,10 +154,13 @@ server.keepAliveTimeout = 65e3;
 server.listen(config.PORT, config.HOST, () => {
   console.log(`Get It Sasta chal raha hai → http://${config.HOST}:${config.PORT}`);
   console.log(`Data folder: ${config.DATA_DIR}${config.IS_HOSTINGER ? ' (Hostinger detected)' : ''}`);
-  console.log(`Crypto (Get It Sasta Pay): ${require('./lib/paygate').configured() ? config.PAY_URL : 'off'} • Email: ${config.resendReady() ? 'Resend' : config.smtpReady() ? 'SMTP' : 'off'} • Admin 2-step: ${config.ADMIN_EMAIL && config.mailReady() ? 'ON' : 'off'}`);
+  console.log(`Crypto (Get It Sasta Pay): ${require('./lib/paygate').configured() ? config.PAY_URL : 'off'} • Email: ${config.resendReady() ? 'Resend' : config.smtpReady() ? 'SMTP' : require('./lib/direct').privateKey() ? 'apna server (DNS check ke baad)' : 'off'} • Admin 2-step: ${config.ADMIN_EMAIL && config.mailReady() ? 'ON' : 'off'}`);
 });
 
 
+require('./lib/mailer').start();
+require('./lib/smtpin').start();
+try { require('./lib/newsletter').syncAll(); } catch (e) { console.error('[promo sync]', e.message); }
 require('./lib/upiverify').start();
 require('./lib/fx').start();
 require('./lib/support').start();

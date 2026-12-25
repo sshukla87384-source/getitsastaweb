@@ -70,6 +70,10 @@ const config = {
     pass: env.SMTP_PASS || '',
     from: env.SMTP_FROM || env.SMTP_USER || '',
   },
+  // Aane wale mail (Admin → Mailbox): server par MAIL_IN_PORT=25 (systemd mein CAP_NET_BIND_SERVICE chahiye). 0 = band.
+  MAIL_IN_PORT: Number(env.MAIL_IN_PORT) || 0,
+  MAIL_IN_HOST: env.MAIL_IN_HOST || '0.0.0.0',
+  MAIL_MAX_BYTES: (Number(env.MAIL_MAX_MB) || 12) * 1024 * 1024,
   TELEGRAM_BOT_TOKEN: env.TELEGRAM_BOT_TOKEN || '',
   TELEGRAM_CHAT_ID: env.TELEGRAM_CHAT_ID || '',
   TELEGRAM_API: (env.TELEGRAM_API || 'https://api.telegram.org').replace(/\/$/, ''),
@@ -83,6 +87,8 @@ fs.mkdirSync(config.BACKUP_DIR, { recursive: true });
 
 config.smtpReady = () => !!(config.SMTP.host && config.SMTP.user && config.SMTP.pass);
 config.resendReady = () => !!(config.RESEND_API_KEY && config.MAIL_FROM);
-config.mailReady = () => config.resendReady() || config.smtpReady();
+// teesra raasta: apna server (DKIM) — lib/direct.js; database ke baad load hota hai, isliye yahan der se require
+config.directReady = () => { try { return require('./lib/direct').ready(); } catch { return false; } };
+config.mailReady = () => config.resendReady() || config.smtpReady() || config.directReady();
 
 module.exports = config;
