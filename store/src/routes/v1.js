@@ -24,7 +24,7 @@ function orderOut(o) {
 const findOrder = code => { const o = plain(db.prepare('SELECT * FROM orders WHERE code = ?').get(str(code, 20).toUpperCase())); if (!o) fail(404, 'Order not found'); return o; };
 
 module.exports = api => {
-  api.get('/api/v1', scope(null), () => ({ ok: true, store: getSettings().store_name, version: 1, docs: `${orders.baseUrl()}/admin/#integrations` }));
+  api.get('/api/v1', scope(null), () => ({ ok: true, store: getSettings().store_name, version: 1, docs: require('../config').ADMIN_PATH === 'admin' ? `${orders.baseUrl()}/admin/#integrations` : undefined }));   // admin ka apna address ho to use API se mat batao
   api.get('/api/v1/products', scope('products:read'), ({ query }) => {
     const all = query.get('all') === '1';
     return { data: listProducts({ includeInactive: all }).filter(p => all || p.plans.length).map(productOut) };

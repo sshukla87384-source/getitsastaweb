@@ -58,6 +58,13 @@ module.exports = api => {
     if (next.length < 10) fail(400, 'Password kam se kam 10 characters ka rakho.');
     const a = plain(db.prepare('SELECT id, username FROM admins WHERE username = ?').get(r.user));
     if (!a) fail(400, 'Admin account nahi mila.');
+    // naya username (optional)
+    const uname = str(body.username, 60);
+    if (uname && uname !== a.username) {
+      if (!/^[A-Za-z0-9][A-Za-z0-9._-]{2,29}$/.test(uname)) fail(400, 'Username 3–30 akshar ka ho: a-z, 0-9, dot, dash ya underscore (space nahi).');
+      if (db.prepare('SELECT 1 FROM admins WHERE username = ? AND id != ?').get(uname, a.id)) fail(400, 'Ye username pehle se hai.');
+      db.prepare('UPDATE admins SET username = ? WHERE id = ?').run(uname, a.id); a.username = uname;
+    }
     db.prepare('UPDATE admins SET password_hash = ? WHERE id = ?').run(hashPassword(next), a.id);
     db.prepare('DELETE FROM sessions WHERE admin_id = ?').run(a.id);
     db.prepare("DELETE FROM settings WHERE key = 'admin_reset'").run();

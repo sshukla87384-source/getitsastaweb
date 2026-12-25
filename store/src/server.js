@@ -108,7 +108,12 @@ const server = http.createServer(async (req, res) => {
       if (/^[\w.-]+\.(png|jpg|webp|gif)$/.test(name) && uploads(req, res, '/' + name)) return;
       res.statusCode = 404; return res.end('Not found');
     }
-    if (url.pathname === '/admin') { res.writeHead(308, { Location: '/admin/' }); return res.end(); }
+    // Admin panel: /admin, ya ADMIN_PATH (jaise /shyam). Apna address ho to /admin "Not found" deta hai.
+    const AP = '/' + config.ADMIN_PATH;
+    if (url.pathname === AP) { res.writeHead(308, { Location: AP + '/' }); return res.end(); }
+    if (url.pathname === AP + '/' || url.pathname === AP + '/index.html') { res.setHeader('X-Robots-Tag', 'noindex, nofollow'); return statics(req, res, '/admin/index.html'); }
+    if (url.pathname === AP + '/reset') { res.setHeader('X-Robots-Tag', 'noindex, nofollow'); return statics(req, res, '/admin/reset.html'); }
+    if (AP !== '/admin' && /^\/admin(\/|$)/i.test(url.pathname)) { if (statics(req, res, '/404.html', 404)) return; res.statusCode = 404; return res.end('Not found'); }
     if (url.pathname === '/robots.txt') return seo.sendText(req, res, 'text/plain; charset=utf-8', seo.robots());
     if (url.pathname === '/sitemap.xml') return seo.sendText(req, res, 'application/xml; charset=utf-8', seo.sitemap());
     const pm = url.pathname.match(/^\/p\/(\d+)(-[\w-]*)?\/?$/);

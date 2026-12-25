@@ -39,6 +39,13 @@ module.exports = {
   PUBLIC_URL: (env.PUBLIC_URL || '').replace(/\/$/, ''),          // jaise https://pay.getitsasta.com
   ADMIN_USERNAME: env.ADMIN_USERNAME || 'admin',
   ADMIN_PASSWORD: env.ADMIN_PASSWORD || '',
+  // Admin panel ka address: ADMIN_PATH=shyamji → https://pay.site/shyamji (tab /admin "Not found" deta hai)
+  ADMIN_PATH: (() => {
+    const p = String(env.ADMIN_PATH || 'admin').trim().replace(/^\/+|\/+$/g, '').toLowerCase();
+    if (/^[a-z0-9][a-z0-9_-]{2,39}$/.test(p) && !['api', 'assets', 'i', 'healthz'].includes(p)) return p;
+    if (env.ADMIN_PATH) console.warn(`[config] ADMIN_PATH "${env.ADMIN_PATH}" nahi chalega. /admin use ho raha hai.`);
+    return 'admin';
+  })(),
   RECHECK_MS: Number(env.RECHECK_MS) || 15000,                   // confirm ho rahe transactions dobara kab check karein
   WEBHOOK_TIMEOUT_MS: 10000,
 };

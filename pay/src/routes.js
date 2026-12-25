@@ -76,6 +76,31 @@ module.exports = api => {
     return { ok: true };
   });
   api.get('/api/admin/me', requireAdmin, ({ req }) => ({ username: req.admin.username }));
+  // Password bhool gaye: server par store/scripts/admin-reset-link.js (pay ka database dekar) ek baar chalne wala link banata hai (15 min)
+  const resetLimit = rateLimit({ windowMs: 15 * 60e3, limit: 8, message: 'Bahut zyada try. 15 minute baad.' });
+  api.post('/api/admin/reset', resetLimit, ({ req, body }) => {
+    jsonOnly(req);
+    let r = null; try { r = JSON.parse(getSettings().admin_reset || 'null'); } catch {}
+    const crypto = require('crypto');
+    const given = crypto.createHash('sha256').update(str(body.token, 200)).digest();
+    const ok = r && r.hash && Date.now() < r.exp && crypto.timingSafeEqual(given, Buffer.from(r.hash, 'hex'));
+    if (!ok) fail(400, 'Ye link galat hai ya expire ho gaya. Naya link banwao.');
+    const next = str(body.password, 200);
+    if (next.length < 10) fail(400, 'Password kam se kam 10 characters ka rakho.');
+    const a = plain(db.prepare('SELECT id, username FROM admins WHERE username = ?').get(r.user));
+    if (!a) fail(400, 'Admin account nahi mila.');
+    const uname = str(body.username, 60);
+    if (uname && uname !== a.username) {
+      if (!/^[A-Za-z0-9][A-Za-z0-9._-]{2,29}$/.test(uname)) fail(400, 'Username 3–30 akshar ka ho: a-z, 0-9, dot, dash ya underscore (space nahi).');
+      if (db.prepare('SELECT 1 FROM admins WHERE username = ? AND id != ?').get(uname, a.id)) fail(400, 'Ye username pehle se hai.');
+      db.prepare('UPDATE admins SET username = ? WHERE id = ?').run(uname, a.id); a.username = uname;
+    }
+    db.prepare('UPDATE admins SET password_hash = ? WHERE id = ?').run(hashPassword(next), a.id);
+    db.prepare('DELETE FROM sessions WHERE admin_id = ?').run(a.id);
+    db.prepare("DELETE FROM settings WHERE key = 'admin_reset'").run();
+    console.warn(`[admin] "${a.username}" ka password reset link se badla gaya`);
+    return { ok: true, username: a.username };
+  });
   api.post('/api/admin/password', requireAdmin, ({ req, body }) => {
     const a = plain(db.prepare('SELECT * FROM admins WHERE id = ?').get(req.admin.id));
     if (!verifyPassword(str(body.current, 200), a.password_hash)) fail(400, 'Purana password galat hai.');

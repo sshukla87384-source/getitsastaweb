@@ -53,7 +53,13 @@ const server = http.createServer(async (req, res) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') throw new HttpError(405, 'Method not allowed');
     if (/^\/i\/inv_[a-z0-9]{16}\/?$/.test(url.pathname)) return statics(req, res, '/pay.html');
     if (url.pathname === '/healthz') { res.writeHead(200, { 'Content-Type': 'text/plain' }); return res.end('ok'); }
-    if (url.pathname === '/') { res.writeHead(302, { Location: '/admin/' }); return res.end(); }
+    // Admin panel: /admin, ya ADMIN_PATH (jaise /shyamji). Apna address ho to "/" aur /admin kuch nahi batate.
+    const AP = '/' + config.ADMIN_PATH;
+    if (url.pathname === '/' && AP === '/admin') { res.writeHead(302, { Location: '/admin/' }); return res.end(); }
+    if (url.pathname === AP) { res.writeHead(308, { Location: AP + '/' }); return res.end(); }
+    if (url.pathname === AP + '/' || url.pathname === AP + '/index.html') { res.setHeader('X-Robots-Tag', 'noindex, nofollow'); return statics(req, res, '/admin/index.html'); }
+    if (url.pathname === AP + '/reset') { res.setHeader('X-Robots-Tag', 'noindex, nofollow'); return statics(req, res, '/admin/reset.html'); }
+    if (AP !== '/admin' && /^\/admin(\/|$)/i.test(url.pathname)) { res.statusCode = 404; res.setHeader('Content-Type', 'text/plain; charset=utf-8'); return res.end('Not found'); }
     if (statics(req, res, url.pathname)) return;
     res.statusCode = 404; res.setHeader('Content-Type', 'text/plain; charset=utf-8'); res.end('Not found');
   } catch (e) {

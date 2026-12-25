@@ -44,6 +44,14 @@ const config = {
   PUBLIC_URL: (env.PUBLIC_URL || '').replace(/\/$/, ''),
   ADMIN_USERNAME: env.ADMIN_USERNAME || 'admin',
   ADMIN_PASSWORD: env.ADMIN_PASSWORD || '',
+  // Admin panel ka address: ADMIN_PATH=shyam → https://site/shyam (tab /admin "Not found" deta hai)
+  ADMIN_PATH: (() => {
+    const p = String(env.ADMIN_PATH || 'admin').trim().replace(/^\/+|\/+$/g, '').toLowerCase();
+    const taken = ['api', 'assets', 'p', 'order', 'account', 'checkout', 'track', 'about', 'contact', 'faq', 'privacy', 'terms', 'refund', 'delivery', 'disclaimer', 'policies', 'fonts', 'uploads', 'unsubscribe', 'healthz', 'robots.txt', 'sitemap.xml'];
+    if (/^[a-z0-9][a-z0-9_-]{2,39}$/.test(p) && !taken.includes(p)) return p;
+    if (env.ADMIN_PATH) console.warn(`[config] ADMIN_PATH "${env.ADMIN_PATH}" nahi chalega (3–40 akshar: a-z, 0-9, -, _; aur kisi page ka naam na ho). /admin use ho raha hai.`);
+    return 'admin';
+  })(),
   // Crypto: Get It Sasta Pay (alag app). Pay panel → Stores (API) se key aur secret milte hain.
   PAY_URL: (env.PAY_URL || '').replace(/\/+$/, ''),                // jaise https://pay.getitsasta.com
   PAY_API_KEY: env.PAY_API_KEY || '',

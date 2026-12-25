@@ -20,8 +20,9 @@
 </div></header>
 <main class="page"><div class="wrap">
   <form class="panel stack narrow" id="rf" novalidate>
-    <h1 class="h3 m0">Admin ka naya password</h1>
-    <p class="muted m0">Username <b class="mono">admin</b> hi rahega. Naya password yaad rakhna (ya phone ke password manager mein save kar lena).</p>
+    <h1 class="h3 m0">Admin ka naya username aur password</h1>
+    <p class="muted m0">Dono yaad rakhna (ya phone ke password manager mein save kar lena).</p>
+    <label class="field">Naya username<input id="ru" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="30" placeholder="khaali chhodo to purana hi rahega"><small>3–30 akshar: a-z, 0-9, dot, dash, underscore</small></label>
     <label class="field">Naya password<input id="r1" type="password" autocomplete="new-password" minlength="10" required><small>Kam se kam 10 characters</small></label>
     <label class="field">Wahi password dobara<input id="r2" type="password" autocomplete="new-password" minlength="10" required></label>
     <label class="toggle"><input type="checkbox" id="rshow"> Password dikhao</label>
@@ -31,7 +32,7 @@
   <div class="panel stack narrow" id="rdone" hidden>
     <h1 class="h3 m0">✓ Password badal gaya</h1>
     <p class="m0">Ab username <b class="mono" id="ruser">admin</b> aur naye password se login karo.</p>
-    <a class="btn btn-primary btn-lg" href="/admin/">Admin panel kholo</a>
+    <a class="btn btn-primary btn-lg" href="./">Admin panel kholo</a>
   </div>
 </div></main>
 <script src="/assets/admin-reset.js"></script>

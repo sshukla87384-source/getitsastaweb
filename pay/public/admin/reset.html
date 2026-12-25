@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pay panel password reset • Get It Sasta Pay</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#1B1240">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;700;800&family=Hind:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="/assets/base.css">
+<link rel="stylesheet" href="/assets/admin.css">
+</head>
+<body class="admin">
+<main class="login">
+  <form class="panel stack" id="rf" novalidate>
+    <span class="logo"><img src="/favicon.svg" alt="" width="30" height="30"><span class="word">get it <b>sasta</b></span><span class="tag">Pay</span></span>
+    <h1 class="h2">Pay panel ka naya username aur password</h1>
+    <p class="muted m0 small">Dono yaad rakhna (ya phone ke password manager mein save kar lena).</p>
+    <label class="field">Naya username<input id="ru" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="30" placeholder="khaali chhodo to purana hi rahega"></label>
+    <label class="field">Naya password<input id="r1" type="password" autocomplete="new-password" minlength="10" required></label>
+    <label class="field">Wahi password dobara<input id="r2" type="password" autocomplete="new-password" minlength="10" required></label>
+    <label class="toggle"><input type="checkbox" id="rshow"> Password dikhao</label>
+    <p class="err" id="rerr" hidden></p>
+    <button class="btn btn-ink" type="submit" id="rbtn">Password set karo</button>
+  </form>
+  <div class="panel stack" id="rdone" hidden>
+    <h1 class="h2">✓ Badal gaya</h1>
+    <p class="m0">Ab username <b id="ruser">admin</b> aur naye password se login karo.</p>
+    <a class="btn btn-ink" href="./">Pay panel kholo</a>
+  </div>
+</main>
+<script src="/assets/admin-reset.js"></script>
+</body>
+</html>

@@ -13,7 +13,7 @@
     if (a !== b) return err('Dono password ek jaise nahi hain.');
     const btn = $('#rbtn'); btn.disabled = true;
     try {
-      const r = await fetch('/api/admin/reset', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token, password: a }) });
+      const r = await fetch('/api/admin/reset', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token, password: a, username: ($('#ru')?.value || '').trim() }) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.error || 'Nahi ho paya. Dobara try karo.');
       $('#ruser').textContent = d.username || 'admin';
