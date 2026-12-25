@@ -30,7 +30,7 @@ module.exports = api => {
     if (twoStep()) {
       const code = otp.issue(config.ADMIN_EMAIL, `admin:${a.id}`);
       const s = getSettings();
-      const { html, text } = layout({ storeName: s.store_name, art: 'shield', badge: 'Admin', title: 'Admin login ka code', code, preheader: `${code} — admin login`, intro: 'Admin panel login ke liye ye code daalo. 10 minute tak chalega.',
+      const { html, text } = layout({ storeName: s.store_name, art: 'shield', badge: 'Admin', lean: true, title: 'Admin login ka code', code, preheader: `${code} — admin login`, intro: 'Admin panel login ke liye ye code daalo. 10 minute tak chalega.',
         blocks: [{ type: 'note', tone: 'danger', title: 'Ye aap nahi the?', text: 'Kisi ne aapka admin password sahi daala hai. Turant admin password badlo.' }], lang: 'hinglish' });
       try { if (!(await sendMail({ to: config.ADMIN_EMAIL, subject: `${code} — admin login`, html, text, storeName: s.store_name, kind: 'admin_otp' }))) throw new Error('mail blocked'); }
       catch (e) { console.error('[admin otp]', e.message); db.prepare('DELETE FROM otps WHERE email = ?').run(config.ADMIN_EMAIL); fail(502, 'OTP email nahi gaya. Email settings check karo.'); }

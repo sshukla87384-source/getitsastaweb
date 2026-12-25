@@ -1,4 +1,4 @@
-// Account ke mail: OTP, login ki khabar (device + jagah + IP), welcome, password badla.
+// Account ke mail: OTP, login ki khabar (device + jagah; IP aur network ka naam mail mein nahi dikhate), welcome, password badla.
 const config = require('../config');
 const { db } = require('../db');
 const mailer = require('./mailer');
@@ -19,7 +19,7 @@ const OTP_TEXT = {
     login: ['Your login code', 'Use this code to log in to {store}.'],
     verify: ['Verify your email', 'Use this code to verify your email address on {store}.'],
     reset: ['Reset your password', 'Use this code to set a new password for your {store} account.'],
-    valid: 'It is valid for 10 minutes.', subject: '{code} is your {store} code', badge: 'Security',
+    valid: 'It is valid for 10 minutes.', subject: '{code} is your {store} code', badge: 'Account',
     noteT: 'Never share this code', note: '{store} will never ask you for an OTP on a call, WhatsApp or email.',
     from: 'Requested from', foot: 'If you did not request this, you can safely ignore this email.', why: 'You got this mail because this address was entered on {host}.',
   },
@@ -28,7 +28,7 @@ const OTP_TEXT = {
     login: ['Aapka login code', 'Is code se {store} mein login karo.'],
     verify: ['Apna email verify karo', 'Is code se {store} par apna email verify karo.'],
     reset: ['Password reset karo', 'Is code se apne {store} account ka naya password banao.'],
-    valid: 'Ye 10 minute tak chalega.', subject: '{code} — aapka {store} code', badge: 'Security',
+    valid: 'Ye 10 minute tak chalega.', subject: '{code} — aapka {store} code', badge: 'Account',
     noteT: 'Ye code kisi ko mat batana', note: '{store} kabhi call, WhatsApp ya email par OTP nahi maangta.',
     from: 'Kahan se maanga gaya', foot: 'Aapne ye nahi maanga? To is mail ko ignore kar do.', why: 'Ye mail isliye aaya kyunki ye address {host} par daala gaya.',
   },
@@ -44,7 +44,7 @@ async function sendOtp({ email, code, purpose, req }) {
     art: 'shield', badge: T.badge, title, intro: `${f(line)} ${T.valid}`, code, codeLabel: 'Code', preheader: `${code} — ${f(line)}`,
     rows: d && d.kind !== 'unknown' ? [[T.from, d.label]] : [],
     blocks: [{ type: 'note', tone: 'warn', title: T.noteT, text: f(T.note) }],
-    footer: T.foot, why: f(T.why), lang: langOf(req),
+    footer: T.foot, why: f(T.why), lang: langOf(req), lean: true,
   });
   return mailer.sendMail({ to: email, subject: f(T.subject), html, text, kind: 'otp' });
 }
@@ -78,20 +78,18 @@ async function afterLogin({ customerId, token, req, how = 'password', created = 
     [hi ? 'Device' : 'Device', [d.device, d.os].filter(Boolean).join(' • ') || '—'],
     [hi ? 'Browser' : 'Browser', d.browser || '—'],
     [hi ? 'Jagah (lagbhag)' : 'Location (approx.)', g.label || (hi ? 'Pata nahi chala' : 'Unknown')],
-    ...(g.org ? [[hi ? 'Network' : 'Network', g.org]] : []),
-    ['IP address', ip || '—'],
     [hi ? 'Login ka tareeka' : 'Login method', (HOW[hi ? 'hi' : 'en'][how]) || how],
   ];
   const { html, text } = mailer.layout({
-    art: 'shield', badge: hi ? 'Security alert' : 'Security alert', lang,
+    art: 'shield', badge: 'Login alert', lang, lean: true,
     title: hi ? 'Aapke account mein login hua' : 'New login to your account',
     intro: hi ? `Hi ${first(c.name)}, aapke ${store} account mein abhi login hua. Ye aap hi the to kuch karne ki zaroorat nahi.` : `Hi ${first(c.name)}, your ${store} account was just logged in. If this was you, there is nothing you need to do.`,
     blocks: [
       { type: 'rows', title: hi ? 'Login ki jaankari' : 'Login details', rows },
       { type: 'note', tone: 'danger', title: hi ? 'Ye aap nahi the?' : 'Was this not you?', text: hi ? 'Abhi password badlo aur baaki sab devices se logout karo.' : 'Change your password now and log out of all other devices.', button: { label: hi ? 'Account safe karo' : 'Secure my account', url: `${base()}/account#profile` } },
     ],
-    footer: hi ? 'Jagah IP address se andaaze se nikaali jaati hai, bilkul sahi na ho aisa ho sakta hai.' : 'Location is estimated from the IP address and may not be exact.',
-    why: hi ? 'Ye security mail hai, isliye har login par aata hai.' : 'This is a security mail, sent for logins to your account.',
+    footer: hi ? 'Jagah andaaze se nikaali jaati hai, bilkul sahi na ho aisa ho sakta hai.' : 'The location is an estimate and may not be exact.',
+    why: hi ? 'Ye mail aapke account mein login hone par aata hai.' : 'You get this mail when your account is logged in.',
   });
   mailer.queueMail({ to: c.email, toName: c.name, subject: hi ? `${store}: aapke account mein login hua` : `New login to your ${store} account`, html, text, kind: 'login_alert' });
 }
@@ -121,10 +119,10 @@ function passwordChanged(c, req) {
   if (!c?.email_verified) return;
   const lang = langOf(req), hi = hing(lang), d = describe(req), store = sget('store_name') || 'Get It Sasta';
   const { html, text } = mailer.layout({
-    art: 'shield', badge: 'Security alert', lang,
+    art: 'shield', badge: 'Account alert', lang, lean: true,
     title: hi ? 'Aapka password badal gaya' : 'Your password was changed',
     intro: hi ? `Hi ${first(c.name)}, aapke ${store} account ka password abhi badla gaya.` : `Hi ${first(c.name)}, the password of your ${store} account was just changed.`,
-    rows: [[hi ? 'Kab' : 'Time', when()], ['Device', d.label], ['IP address', ipOf(req) || '—']],
+    rows: [[hi ? 'Kab' : 'Time', when()], ['Device', d.label]],
     blocks: [{ type: 'note', tone: 'danger', title: hi ? 'Ye aapne nahi kiya?' : 'Did not do this?', text: hi ? '"Forgot password" se turant naya password banao, ya WhatsApp par hume batao.' : 'Reset your password right away with "Forgot password", or message us on WhatsApp.', button: { label: hi ? 'Password reset karo' : 'Reset password', url: `${base()}/account` } }],
   });
   mailer.queueMail({ to: c.email, toName: c.name, subject: hi ? `${store}: password badal gaya` : `Your ${store} password was changed`, html, text, kind: 'login_alert' });

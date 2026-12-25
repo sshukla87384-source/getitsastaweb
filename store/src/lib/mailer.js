@@ -74,7 +74,7 @@ function smtpSession(opts) {
 // ---------- Kaun sa mail kis address se ----------
 // role → [default address ka pehla hissa, default naam]. Admin → Settings → Emails mein badal sakte ho.
 const ROLES = {
-  security: ['security', '{store} Security', 'OTP, login alert, password'],
+  security: ['security', '{store}', 'OTP, login alert, password'],            // naam mein "Security" nahi: naye sender ke liye wo phishing jaisa dikhta hai
   orders: ['no-reply', '{store}', 'Order ke mail (apne aap)'],
   support: ['support', '{store} Support', 'Customer se baat-cheet'],
   admin: ['admin', '{store} Admin', 'Aapko aane wali khabar'],
@@ -85,7 +85,7 @@ const ROLES = {
 const KINDS = {
   otp: { key: 'mail_otp', group: 'essential', role: 'security', label: 'Customer OTP (signup, login, email verify, password reset)' },
   admin_otp: { key: 'mail_admin_otp', group: 'essential', role: 'security', label: 'Admin login OTP' },
-  login_alert: { key: 'mail_login_alert', group: 'essential', role: 'security', label: 'Login ki khabar (device, jagah, IP, time)' },
+  login_alert: { key: 'mail_login_alert', group: 'essential', role: 'security', label: 'Login ki khabar (device, jagah, time)' },
   account: { key: 'mail_account', group: 'order', role: 'ceo', label: 'Naya account: welcome mail' },
   order_placed: { key: 'mail_order_placed', group: 'order', role: 'orders', label: 'Order ban gaya — payment karo' },
   order_paid: { key: 'mail_order_paid', group: 'order', role: 'orders', label: 'Payment mil gaya' },

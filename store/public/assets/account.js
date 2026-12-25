@@ -158,7 +158,7 @@
     $('#authBody').innerHTML = `<form id="f4" class="stack" novalidate>
       <p class="m0">We sent a 6-digit code to <strong>${esc(data.email)}</strong> <button class="link" type="button" id="chg">change</button></p>
       ${otpInput()}
-      <p class="muted m0 small">Enter it to verify your email and create your account. Check spam if you don’t see it.</p>
+      <p class="muted m0 small">Enter it to verify your email and create your account. Check spam if you don’t see it, and tap “Not spam” so the next one reaches your inbox.</p>
       <p class="err" id="err" hidden></p>
       <button class="btn btn-primary" type="submit" id="go">Verify and create account</button>
       <button class="link left" type="button" id="resend" disabled>New code (45s)</button></form>`;
@@ -181,6 +181,7 @@
     $('#authBody').innerHTML = `<form id="f2" class="stack" novalidate>
       <p class="m0">Code sent to <strong>${esc(email)}</strong> <button class="link" type="button" id="chg">change</button></p>
       ${otpInput()}
+      <p class="muted m0 small">Check spam if you don’t see it, and tap “Not spam” so the next one reaches your inbox.</p>
       ${isNew ? `<p class="muted m0 small">You’re creating a new account — please add your name too.</p>
         <label class="field">Name<input id="nName" autocomplete="name"></label>
         <label class="field">Mobile (WhatsApp)<input id="nPhone" type="tel" inputmode="tel" autocomplete="tel"></label>${promoBox(true)}` : ''}

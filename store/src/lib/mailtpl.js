@@ -1,6 +1,9 @@
 // Email ka design: site jaisa 3D look (3D art, uthe hue card aur button), har mail client mein chalne wala HTML.
 // layout({...}) → { html, text }. Purane callers (title, intro, rows, button, footer, unsubUrl) waise hi chalte hain.
 // Dhyan: chhupa hua text (display:none, font-size 0/1px, background jaisa rang) kabhi mat daalo — spam filter isi par number kaat-te hain.
+// Logo aur 3D art <img> nahi, cell ka background hain: Gmail jab photo rokta hai (Spam, ya naya sender) to <img> ki jagah tooti hui
+// tasveer ka dabba dikhta hai, background bas nahi dikhta — mail phir bhi saaf dikhta hai.
+// o.lean = true (OTP / login ki khabar): footer mein WhatsApp link aur offers wali line nahi — code wale mail mein sirf kaam ki baat.
 const config = require('../config');
 const { esc } = require('./util');
 
@@ -66,6 +69,10 @@ function blockText(b) {
   return '';
 }
 
+// tay size ka cell jiska background ek tasveer hai. cls = phone par chhota karne wali class.
+const pic = (url, w, h, { cls = '', bg = '', radius = 0 } = {}) =>
+  `<td${cls ? ` class="${cls}"` : ''} width="${w}" height="${h}"${bg ? ` bgcolor="${bg}"` : ''} background="${esc(url)}" style="width:${w}px;height:${h}px;${bg ? `background-color:${bg};` : ''}background-image:url('${esc(url)}');background-size:${w}px ${h}px;background-position:center;background-repeat:no-repeat;${radius ? `border-radius:${radius}px;` : ''}font:16px/${h}px ${FONT}">&nbsp;</td>`;
+
 // 6 digit ka code: uthi hui tiles
 const codeTiles = code => `<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:6px auto 10px"><tr>${String(code).split('').map(d =>
   `<td class="digit" align="center" width="44" bgcolor="${C.tile}" style="width:44px;height:56px;background:${C.tile};border:1px solid ${C.tileEdge};border-bottom:5px solid ${C.tileEdge};border-radius:12px;color:${C.ink};font:800 28px/56px ${MONO}">${esc(d)}</td><td width="6" style="width:6px"></td>`).join('')}</tr></table>`;
@@ -87,14 +94,14 @@ function layout(o) {
 <title>${esc(o.title)}</title>
 <style>
 body{margin:0;padding:0}img{border:0}
-@media only screen and (max-width:600px){.px{padding-left:20px!important;padding-right:20px!important}.hero-art{width:104px!important}.hero-art img{width:104px!important;height:78px!important}.h1{font-size:22px!important}.digit{width:38px!important;font-size:24px!important}.out{padding:18px 10px!important}}
+@media only screen and (max-width:600px){.px{padding-left:20px!important;padding-right:20px!important}.hero-art{width:104px!important}.art{width:104px!important;height:78px!important;line-height:78px!important;background-size:104px 78px!important}.h1{font-size:22px!important}.digit{width:38px!important;font-size:24px!important}.out{padding:18px 10px!important}}
 </style></head>
 <body style="margin:0;padding:0;background:${C.bg};-webkit-text-size-adjust:100%">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${C.bg}" style="background:${C.bg}"><tr><td class="out" align="center" style="padding:28px 14px">
 <table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:560px">
 <tr><td style="padding:0 4px 16px">
   <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
-    <td style="padding-right:10px"><a href="${esc(site || '#')}"><img src="${esc(site)}/icon-192.png" width="38" height="38" alt="" style="display:block;border-radius:10px"></a></td>
+    <td style="padding-right:10px"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>${pic(`${site}/icon-192.png`, 38, 38, { bg: C.hero2, radius: 10 })}</tr></table></td>
     <td><a href="${esc(site || '#')}" style="text-decoration:none;color:${C.ink};font:800 19px/1 ${FONT}">get it <span style="background:${C.accent};color:${C.accentInk};padding:3px 8px;border-radius:7px">sasta</span></a></td>
   </tr></table>
 </td></tr>
@@ -106,7 +113,7 @@ body{margin:0;padding:0}img{border:0}
         ${o.badge ? `<span style="display:inline-block;background:${C.accent};color:${C.accentInk};font:800 11px/1 ${FONT};letter-spacing:.12em;text-transform:uppercase;padding:6px 10px;border-radius:99px">${esc(o.badge)}</span>` : ''}
         <h1 class="h1" style="margin:${o.badge ? '12px' : '0'} 0 0;color:#FFFFFF;font:800 25px/1.22 ${FONT}">${esc(o.title)}</h1>
       </td>
-      <td class="hero-art" width="156" align="right" valign="middle" style="width:156px;padding-left:10px"><img src="${esc(site)}/assets/mail/${art}.png" width="156" height="117" alt="" style="display:block;width:156px;height:117px"></td>
+      <td class="hero-art" width="156" align="right" valign="middle" style="width:156px;padding-left:10px"><table role="presentation" cellpadding="0" cellspacing="0" border="0" align="right"><tr>${pic(`${site}/assets/mail/${art}.png`, 156, 117, { cls: 'art' })}</tr></table></td>
     </tr></table>
   </td></tr>
   <tr><td class="px" style="padding:26px 28px 24px">
@@ -122,9 +129,9 @@ body{margin:0;padding:0}img{border:0}
   </table>
 </td></tr>
 <tr><td align="center" style="padding:20px 14px 6px;color:${C.mute};font:12px/1.7 ${FONT}">
-  <strong style="color:${C.soft}">${esc(store)}</strong> &bull; <a href="${esc(site || '#')}" style="color:${C.mute};text-decoration:underline">${esc(host)}</a><br>
-  ${esc(official)}
-  ${s.whatsapp ? `<br>WhatsApp <a href="https://wa.me/${esc(s.whatsapp)}" style="color:${C.mute};text-decoration:underline">+${esc(s.whatsapp)}</a>` : ''}
+  <strong style="color:${C.soft}">${esc(store)}</strong> &bull; <a href="${esc(site || '#')}" style="color:${C.mute};text-decoration:underline">${esc(host)}</a>
+  ${o.lean ? '' : `<br>${esc(official)}`}
+  ${s.whatsapp && !o.lean ? `<br>WhatsApp <a href="https://wa.me/${esc(s.whatsapp)}" style="color:${C.mute};text-decoration:underline">+${esc(s.whatsapp)}</a>` : ''}
   ${o.why ? `<br>${esc(o.why)}` : ''}
   ${o.unsubUrl ? `<br><a href="${esc(o.unsubUrl)}" style="color:${C.mute};text-decoration:underline">${hi ? 'Offers wale mail band karo' : 'Unsubscribe from offers'}</a>` : ''}
 </td></tr>
@@ -142,8 +149,8 @@ body{margin:0;padding:0}img{border:0}
     o.button2?.url ? `${o.button2.label}: ${o.button2.url}` : '',
     o.sign ? `\n— ${o.sign.name}${o.sign.role ? ', ' + o.sign.role : ''}` : '',
     o.footer ? '\n' + o.footer : '',
-    `\n--\n${store} • ${host}\n${official}`,
-    s.whatsapp ? `WhatsApp +${s.whatsapp}` : '',
+    `\n--\n${store} • ${host}${o.lean ? '' : '\n' + official}`,
+    s.whatsapp && !o.lean ? `WhatsApp +${s.whatsapp}` : '',
     o.why || '',
     o.unsubUrl ? `Unsubscribe: ${o.unsubUrl}` : '',
   ].filter(x => x !== null && x !== undefined && !(x === '' && false)).join('\n').replace(/\n{3,}/g, '\n\n').trim() + '\n';
